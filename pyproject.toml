@@ -1,12 +1,27 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "llmcarpool"
 dynamic = ["version"]
-description = "A small LLM inference engine with continuous batching, built from scratch on PyTorch."
+description = "A small LLM inference engine with continuous batching, a live dashboard and an MCP server, built from scratch on PyTorch."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Pratik kodag" }]
 requires-python = ">=3.10"
+keywords = ["llm", "inference", "serving", "continuous-batching", "openai-api", "mcp"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Operating System :: OS Independent",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
 dependencies = [
     "torch",
     "safetensors",
@@ -19,6 +34,10 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest", "httpx"]
 mcp = ["mcp>=2", "httpx"]
+
+[project.urls]
+Homepage = "https://github.com/pratikkodag/llmcarpool"
+Issues = "https://github.com/pratikkodag/llmcarpool/issues"
 
 [project.scripts]
 llmcarpool = "llmcarpool.server:main"

@@ -10,8 +10,10 @@ Early. One model family is supported: Llama-architecture checkpoints in Hugging 
 
 ## Install
 
+From source:
+
 ```bash
-git clone <this repo>
+git clone https://github.com/pratikkodag/llmcarpool
 cd llmcarpool
 pip install -e ".[dev]"
 ```
@@ -56,7 +58,7 @@ Endpoints: `/v1/chat/completions`, `/v1/completions`, `/v1/models`, `/health`.
 
 Open `http://127.0.0.1:8000/` while the server runs. It shows throughput, running and waiting requests, time to first token, time per token, what each cache slot is doing and the timings of recent requests, refreshed every second. The "Run load test" button sends synthetic requests so you can watch the engine under load.
 
-![Dashboard](docs/dashboard.png)
+![Dashboard](https://raw.githubusercontent.com/pratikkodag/llmcarpool/main/docs/dashboard.png)
 
 The same data is available as JSON from `GET /api/stats`.
 
