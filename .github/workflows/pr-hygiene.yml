@@ -1,0 +1,57 @@
+name: PR hygiene
+
+# Every change says why it exists, so the history and release notes can be
+# read later. Shell only: no checkout, no network, nothing from the pull
+# request is executed.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+    branches: [staging, main]
+
+concurrency:
+  group: pr-hygiene-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  pr-hygiene:
+    name: pr-hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Reason and branch type
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+          FROM_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          set -euo pipefail
+          fail=0
+
+          # A release collects other pull requests; their reasons are its reasons.
+          if [ "$BASE" = "main" ] && [ "$BRANCH" = "staging" ] && [ "$FROM_FORK" = "false" ]; then
+            echo "release pull request (staging -> main): nothing to check"
+            exit 0
+          fi
+
+          if grep -qiE '(#[0-9]+|^no issue:)' <<< "$TITLE"$'\n'"$BODY"; then
+            echo "reason: found"
+          else
+            echo "::error::No reason given. Add a line to the description: 'Fixes #N', 'Part of #N', or 'No issue: <why this change is needed>'."
+            fail=1
+          fi
+
+          # Contributors' forks keep whatever branch name they chose.
+          if [ "$FROM_FORK" = "true" ]; then
+            echo "branch type: not checked for forks"
+          elif grep -qE '^(feat|fix|perf|docs|ci|test|refactor|chore|research)/' <<< "$BRANCH"; then
+            echo "branch type: found"
+          else
+            echo "::error::Branch '$BRANCH' has no type prefix. Use feat/ fix/ perf/ docs/ ci/ test/ refactor/ chore/ or research/."
+            fail=1
+          fi
+
+          exit "$fail"
