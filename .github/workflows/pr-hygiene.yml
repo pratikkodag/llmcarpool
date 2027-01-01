@@ -1,4 +1,4 @@
-name: PR hygiene
+name: PR Hygiene
 
 # Every change says why it exists, so the history and release notes can be
 # read later. Shell only: no checkout, no network, nothing from the pull
