@@ -32,7 +32,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "httpx"]
+dev = ["pytest", "pytest-cov", "httpx", "playwright"]
 mcp = ["mcp>=2", "httpx"]
 
 [project.urls]
