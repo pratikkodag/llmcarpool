@@ -45,16 +45,40 @@ def test_percentile():
 
 def test_summarize():
     out = summarize("x", wall=4.0, ttfts=[1.0, 3.0], latencies=[2.0, 4.0], tokens=100)
-    assert out == {"mode": "x", "wall_s": 4.0, "tokens": 100, "throughput_tok_s": 25.0,
-                   "ttft_mean_s": 2.0, "ttft_p95_s": 3.0, "latency_mean_s": 3.0, "latency_p95_s": 4.0}
+    assert out == {
+        "mode": "x",
+        "wall_s": 4.0,
+        "tokens": 100,
+        "throughput_tok_s": 25.0,
+        "ttft_mean_s": 2.0,
+        "ttft_p95_s": 3.0,
+        "latency_mean_s": 3.0,
+        "latency_p95_s": 4.0,
+    }
 
 
 def test_benchmark_script_runs_end_to_end(tmp_path):
     out = tmp_path / "result.json"
     run = subprocess.run(
-        [sys.executable, str(ROOT / "bench" / "run.py"), "--requests", "3", "--max-tokens", "4",
-         "--slots", "1", "3", "--max-ctx", "128", "--out", str(out)],
-        capture_output=True, text=True, cwd=ROOT, timeout=600,
+        [
+            sys.executable,
+            str(ROOT / "bench" / "run.py"),
+            "--requests",
+            "3",
+            "--max-tokens",
+            "4",
+            "--slots",
+            "1",
+            "3",
+            "--max-ctx",
+            "128",
+            "--out",
+            str(out),
+        ],
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+        timeout=600,
     )
     assert run.returncode == 0, run.stderr[-2000:]
 

@@ -4,13 +4,12 @@ import asyncio
 import time
 
 import pytest
+from conftest import MODEL_ID
 from fastapi.testclient import TestClient
 
 from llmcarpool.engine import Engine
 from llmcarpool.sampler import SamplingParams
 from llmcarpool.server import create_app
-
-from conftest import MODEL_ID
 
 
 def make(loaded, slots=3):
@@ -45,8 +44,13 @@ def test_load_test_and_stats_agree(loaded):
     assert stats["totals"]["requests"] == 5
     assert stats["totals"]["completion_tokens"] == 30
     assert stats["totals"]["by_finish_reason"] == {"length": 5}
-    assert stats["now"] == {"running": 0, "waiting": 0, "free_slots": 3,
-                            "context_tokens_used": 0, "context_tokens_total": 3 * 128}
+    assert stats["now"] == {
+        "running": 0,
+        "waiting": 0,
+        "free_slots": 3,
+        "context_tokens_used": 0,
+        "context_tokens_total": 3 * 128,
+    }
     assert len(stats["requests"]) == 5
     record = stats["requests"][0]
     assert 0 <= record["queue_s"] <= record["ttft_s"] <= record["total_s"]
@@ -117,8 +121,15 @@ def test_mcp_tools_are_registered():
     from llmcarpool import mcp_server
 
     tools = {t.name: t for t in asyncio.run(mcp_server.mcp.list_tools())}
-    assert set(tools) == {"get_status", "get_metrics_history", "list_recent_requests",
-                          "run_load_test", "get_tunables", "set_tunables", "generate"}
+    assert set(tools) == {
+        "get_status",
+        "get_metrics_history",
+        "list_recent_requests",
+        "run_load_test",
+        "get_tunables",
+        "set_tunables",
+        "generate",
+    }
     assert all(t.description for t in tools.values())
 
 

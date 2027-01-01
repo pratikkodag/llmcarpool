@@ -36,7 +36,8 @@ def run_engine(model, tokenizer, prompts, max_tokens: int, slots: int, max_ctx: 
         engine.step()
     wall = time.perf_counter() - start
     result = summarize(
-        f"engine slots={slots}", wall,
+        f"engine slots={slots}",
+        wall,
         [r.first_token_time - start for r in reqs],
         [r.finish_time - start for r in reqs],
         sum(len(r.output_ids) for r in reqs),
@@ -72,8 +73,12 @@ def run_hf(model_dir, prompts, max_tokens: int) -> dict:
     for ids in prompts:
         streamer = FirstToken()
         out = hf.generate(
-            torch.tensor([ids]), max_new_tokens=max_tokens, min_new_tokens=max_tokens,
-            do_sample=False, streamer=streamer, pad_token_id=0,
+            torch.tensor([ids]),
+            max_new_tokens=max_tokens,
+            min_new_tokens=max_tokens,
+            do_sample=False,
+            streamer=streamer,
+            pad_token_id=0,
         )
         tokens += out.shape[1] - len(ids)
         ttfts.append(streamer.first - start)
@@ -126,10 +131,14 @@ def main() -> None:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         Path(args.out).write_text(json.dumps(report, indent=2), encoding="utf-8")
 
-    print(f"\n{'mode':<18}{'tok/s':>8}{'wall s':>8}{'TTFT mean':>11}{'TTFT p95':>10}{'lat mean':>10}{'lat p95':>9}")
+    print(
+        f"\n{'mode':<18}{'tok/s':>8}{'wall s':>8}{'TTFT mean':>11}{'TTFT p95':>10}{'lat mean':>10}{'lat p95':>9}"
+    )
     for r in results:
-        print(f"{r['mode']:<18}{r['throughput_tok_s']:>8}{r['wall_s']:>8}{r['ttft_mean_s']:>11}"
-              f"{r['ttft_p95_s']:>10}{r['latency_mean_s']:>10}{r['latency_p95_s']:>9}")
+        print(
+            f"{r['mode']:<18}{r['throughput_tok_s']:>8}{r['wall_s']:>8}{r['ttft_mean_s']:>11}"
+            f"{r['ttft_p95_s']:>10}{r['latency_mean_s']:>10}{r['latency_p95_s']:>9}"
+        )
 
 
 if __name__ == "__main__":

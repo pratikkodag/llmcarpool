@@ -56,7 +56,10 @@ def test_padded_batch_matches_single(loaded):
     batch[1, : short.shape[1]] = short[0]
     # Slots deliberately out of order to exercise the slot indexing.
     both = model(
-        batch, torch.tensor([2, 0]), torch.tensor([0, 0]), model.new_cache(3, 64),
+        batch,
+        torch.tensor([2, 0]),
+        torch.tensor([0, 0]),
+        model.new_cache(3, 64),
         lengths=torch.tensor([width, short.shape[1]]),
     )
     assert torch.allclose(both[1], alone[0], atol=1e-3, rtol=1e-3)

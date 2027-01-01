@@ -184,18 +184,24 @@ class Engine:
         """Settings that can change while serving, with their allowed ranges."""
         return {
             "max_active": {
-                "value": self.max_active, "min": 1, "max": self.max_slots,
+                "value": self.max_active,
+                "min": 1,
+                "max": self.max_slots,
                 "description": "Requests generated in parallel. Higher raises total throughput "
-                               "and slows each request's tokens; lower does the opposite.",
+                "and slows each request's tokens; lower does the opposite.",
             },
             "max_prefill_tokens": {
-                "value": self.max_prefill_tokens, "min": 1, "max": self.max_slots * self.max_ctx,
+                "value": self.max_prefill_tokens,
+                "min": 1,
+                "max": self.max_slots * self.max_ctx,
                 "description": "Prompt tokens (batch size x longest prompt) admitted per step. "
-                               "Lower keeps running requests streaming smoothly when new prompts "
-                               "arrive; higher gets new requests their first token sooner.",
+                "Lower keeps running requests streaming smoothly when new prompts "
+                "arrive; higher gets new requests their first token sooner.",
             },
             "threads": {
-                "value": torch.get_num_threads(), "min": 1, "max": os.cpu_count() or 1,
+                "value": torch.get_num_threads(),
+                "min": 1,
+                "max": os.cpu_count() or 1,
                 "description": "CPU threads PyTorch uses inside each operation.",
             },
         }
@@ -244,8 +250,12 @@ class Engine:
             self._decode()
         self.stats.steps += 1
         self.metrics.on_step(
-            started, time.time(), len(admitted) + decoded, prompt_tokens,
-            running=max(decoded, len(admitted)), waiting=len(self.waiting),
+            started,
+            time.time(),
+            len(admitted) + decoded,
+            prompt_tokens,
+            running=max(decoded, len(admitted)),
+            waiting=len(self.waiting),
         )
 
     def active_requests(self) -> list[dict]:
@@ -328,7 +338,7 @@ class Engine:
             self.cache,
             lengths=torch.tensor(lengths, device=self.device),
         )
-        for r, n in zip(reqs, lengths):
+        for r, n in zip(reqs, lengths, strict=True):
             r.pos = n
         self.running.extend(reqs)
         self.stats.prefill_tokens += sum(lengths)
@@ -355,7 +365,7 @@ class Engine:
         """Sample one token per request, emit its text, finish what is done."""
         next_ids = sample(logits, [r.params for r in reqs], [r.generator for r in reqs])
         now = time.perf_counter()
-        for req, token in zip(reqs, next_ids):
+        for req, token in zip(reqs, next_ids, strict=True):
             if req.first_token_time is None:
                 req.first_token_time = now
             if token in self.eos_ids and not req.params.ignore_eos:
@@ -374,7 +384,9 @@ class Engine:
             else:
                 req.emit(
                     RequestOutput(
-                        req.request_id, text, [token],
+                        req.request_id,
+                        text,
+                        [token],
                         prompt_tokens=len(req.prompt_ids),
                         completion_tokens=len(req.output_ids),
                     )
@@ -418,8 +430,11 @@ class Engine:
         self.metrics.on_finish(req, reason)
         req.emit(
             RequestOutput(
-                req.request_id, text, token_ids or [],
-                finished=True, finish_reason=reason,
+                req.request_id,
+                text,
+                token_ids or [],
+                finished=True,
+                finish_reason=reason,
                 prompt_tokens=len(req.prompt_ids),
                 completion_tokens=len(req.output_ids),
             )

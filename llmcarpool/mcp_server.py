@@ -35,8 +35,7 @@ async def _call(method: str, path: str, timeout: float = 30.0, **kwargs: Any) ->
             response = await client.request(method, path, **kwargs)
     except httpx.ConnectError as exc:
         raise ToolError(
-            f"no llmcarpool server answered at {_base_url}; start one with "
-            "`llmcarpool <model>` or pass --url"
+            f"no llmcarpool server answered at {_base_url}; start one with `llmcarpool <model>` or pass --url"
         ) from exc
     except httpx.TimeoutException as exc:
         raise ToolError(f"llmcarpool at {_base_url} did not answer within {timeout:.0f} seconds") from exc
@@ -86,7 +85,9 @@ async def run_load_test(requests: int = 16, max_tokens: int = 64) -> dict:
     second plus time-to-first-token and latency statistics. This occupies the
     server until it finishes, which can take minutes on CPU."""
     return await _call(
-        "POST", "/api/loadtest", timeout=1800.0,
+        "POST",
+        "/api/loadtest",
+        timeout=1800.0,
         json={"requests": requests, "max_tokens": max_tokens},
     )
 
@@ -111,8 +112,11 @@ async def set_tunables(
     Settings are not saved: a server restart returns to its launch values."""
     changes = {
         name: value
-        for name, value in (("max_active", max_active), ("max_prefill_tokens", max_prefill_tokens),
-                            ("threads", threads))
+        for name, value in (
+            ("max_active", max_active),
+            ("max_prefill_tokens", max_prefill_tokens),
+            ("threads", threads),
+        )
         if value is not None
     }
     if not changes:
@@ -125,7 +129,9 @@ async def generate(prompt: str, max_tokens: int = 64, temperature: float = 0.0) 
     """Send one chat message to the model and return its reply with token usage.
     Useful to check that the server answers sensibly."""
     body = await _call(
-        "POST", "/v1/chat/completions", timeout=600.0,
+        "POST",
+        "/v1/chat/completions",
+        timeout=600.0,
         json={
             "messages": [{"role": "user", "content": prompt}],
             "max_tokens": max_tokens,

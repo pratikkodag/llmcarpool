@@ -17,8 +17,13 @@ def clock(monkeypatch):
 
 def finished(rid, arrival=0.0, admit=0.5, first=1.0, done=3.0, prompt=10, tokens=5):
     return SimpleNamespace(
-        request_id=rid, prompt_ids=[0] * prompt, output_ids=[0] * tokens,
-        arrival_time=arrival, admit_time=admit, first_token_time=first, finish_time=done,
+        request_id=rid,
+        prompt_ids=[0] * prompt,
+        output_ids=[0] * tokens,
+        arrival_time=arrival,
+        admit_time=admit,
+        first_token_time=first,
+        finish_time=done,
     )
 
 
@@ -89,8 +94,12 @@ def test_request_record_and_summary(clock):
     assert oldest["queue_s"] == 0.5 and oldest["ttft_s"] == 1.0 and oldest["total_s"] == 3.0
     assert oldest["per_token_ms"] == 500.0  # 2 s over the 4 tokens after the first
 
-    assert snap["totals"] == {"requests": 2, "prompt_tokens": 20, "completion_tokens": 14,
-                              "by_finish_reason": {"stop": 1, "length": 1}}
+    assert snap["totals"] == {
+        "requests": 2,
+        "prompt_tokens": 20,
+        "completion_tokens": 14,
+        "by_finish_reason": {"stop": 1, "length": 1},
+    }
     assert snap["summary"]["ttft_p50_s"] in (1.0, 2.0)
     assert snap["summary"]["ttft_p95_s"] == 2.0
     assert snap["summary"]["sample_requests"] == 2

@@ -58,8 +58,11 @@ def test_higher_temperature_spreads_the_choice():
 
 def test_each_row_uses_its_own_settings():
     logits = torch.stack([logits_favouring(1, 2, 3)] * 3)
-    params = [SamplingParams(), SamplingParams(temperature=4.0, top_k=1),
-              SamplingParams(temperature=4.0, top_k=3)]
+    params = [
+        SamplingParams(),
+        SamplingParams(temperature=4.0, top_k=1),
+        SamplingParams(temperature=4.0, top_k=3),
+    ]
     seen = [set(), set(), set()]
     gens = [None, torch.Generator().manual_seed(1), torch.Generator().manual_seed(2)]
     for _ in range(100):
@@ -76,9 +79,16 @@ def test_same_seed_gives_the_same_sequence():
     assert draws(logits, params, n=30, seed=42) != draws(logits, params, n=30, seed=43)
 
 
-@pytest.mark.parametrize("kwargs", [
-    {"max_tokens": 0}, {"temperature": -0.1}, {"top_p": 0.0}, {"top_p": 1.5}, {"top_k": -1},
-])
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"max_tokens": 0},
+        {"temperature": -0.1},
+        {"top_p": 0.0},
+        {"top_p": 1.5},
+        {"top_k": -1},
+    ],
+)
 def test_invalid_settings_are_rejected(kwargs):
     with pytest.raises(ValueError):
         SamplingParams(**kwargs)

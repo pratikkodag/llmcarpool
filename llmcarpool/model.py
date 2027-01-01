@@ -190,9 +190,7 @@ class Transformer(nn.Module):
 
     def new_cache(self, max_slots: int, max_ctx: int) -> KVCache:
         if max_ctx > self.cfg.max_position_embeddings:
-            raise ValueError(
-                f"max_ctx {max_ctx} exceeds the model limit {self.cfg.max_position_embeddings}"
-            )
+            raise ValueError(f"max_ctx {max_ctx} exceeds the model limit {self.cfg.max_position_embeddings}")
         p = self.lm_head.weight
         return KVCache(
             self.cfg.num_hidden_layers,
@@ -256,8 +254,16 @@ def resolve_model_dir(name_or_path: str) -> Path:
     return Path(
         snapshot_download(
             name_or_path,
-            allow_patterns=["config.json", "*.safetensors", "tokenizer*", "special_tokens_map.json",
-                            "vocab.json", "merges.txt", "generation_config.json", "chat_template*"],
+            allow_patterns=[
+                "config.json",
+                "*.safetensors",
+                "tokenizer*",
+                "special_tokens_map.json",
+                "vocab.json",
+                "merges.txt",
+                "generation_config.json",
+                "chat_template*",
+            ],
         )
     )
 
