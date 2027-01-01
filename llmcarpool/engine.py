@@ -20,9 +20,9 @@ from typing import Callable
 
 import torch
 
-from nanoserve.metrics import Metrics
-from nanoserve.model import Transformer
-from nanoserve.sampler import SamplingParams, sample
+from llmcarpool.metrics import Metrics
+from llmcarpool.model import Transformer
+from llmcarpool.sampler import SamplingParams, sample
 
 
 @dataclass
@@ -169,7 +169,7 @@ class Engine:
         if self._thread is not None:
             return
         self._stopping = False
-        self._thread = threading.Thread(target=self._loop, name="nanoserve-engine", daemon=True)
+        self._thread = threading.Thread(target=self._loop, name="llmcarpool-engine", daemon=True)
         self._thread.start()
 
     def stop(self) -> None:

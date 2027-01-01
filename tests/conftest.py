@@ -8,7 +8,7 @@ MODEL_ID = "HuggingFaceTB/SmolLM2-135M-Instruct"
 def loaded():
     from transformers import AutoTokenizer
 
-    from nanoserve.model import load_model
+    from llmcarpool.model import load_model
 
     torch.manual_seed(0)
     model, model_dir = load_model(MODEL_ID)

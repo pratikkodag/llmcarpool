@@ -1,6 +1,6 @@
-# nanoserve
+# llmcarpool
 
-A small LLM inference engine with continuous batching, written from scratch on PyTorch. It serves a model over an OpenAI-compatible API and is short enough to read in an afternoon.
+A small LLM inference engine with continuous batching, written from scratch on PyTorch. Requests share one pass through the model and hop in and out at different times, like a carpool. It serves a model over an OpenAI-compatible API and is short enough to read in an afternoon.
 
 It runs on CPU today, on Windows, Linux and macOS. The code is device-neutral, but GPU runs have not been tested yet.
 
@@ -12,7 +12,7 @@ Early. One model family is supported: Llama-architecture checkpoints in Hugging 
 
 ```bash
 git clone <this repo>
-cd nanoserve
+cd llmcarpool
 pip install -e ".[dev]"
 ```
 
@@ -21,7 +21,7 @@ pip install -e ".[dev]"
 Start a server:
 
 ```bash
-nanoserve HuggingFaceTB/SmolLM2-135M-Instruct --max-slots 8 --max-ctx 1024
+llmcarpool HuggingFaceTB/SmolLM2-135M-Instruct --max-slots 8 --max-ctx 1024
 ```
 
 Call it with any OpenAI client:
@@ -38,7 +38,7 @@ Or use the engine directly:
 
 ```python
 from transformers import AutoTokenizer
-from nanoserve import Engine, SamplingParams, load_model
+from llmcarpool import Engine, SamplingParams, load_model
 
 model, model_dir = load_model("HuggingFaceTB/SmolLM2-135M-Instruct")
 tokenizer = AutoTokenizer.from_pretrained(model_dir)
@@ -79,11 +79,11 @@ Changes are not saved across restarts.
 
 ## For agents: MCP server
 
-`nanoserve-mcp` exposes a running server to any MCP client, so an agent can read the metrics, run a load test, change a setting and measure again.
+`llmcarpool-mcp` exposes a running server to any MCP client, so an agent can read the metrics, run a load test, change a setting and measure again.
 
 ```bash
 pip install -e ".[mcp]"
-nanoserve-mcp --url http://127.0.0.1:8000
+llmcarpool-mcp --url http://127.0.0.1:8000
 ```
 
 Example client configuration:
@@ -91,7 +91,7 @@ Example client configuration:
 ```json
 {
   "mcpServers": {
-    "nanoserve": { "command": "nanoserve-mcp", "args": ["--url", "http://127.0.0.1:8000"] }
+    "llmcarpool": { "command": "llmcarpool-mcp", "args": ["--url", "http://127.0.0.1:8000"] }
   }
 }
 ```
@@ -104,15 +104,15 @@ The server has no authentication. Keep it on `127.0.0.1` unless you put your own
 
 | Module | What it does |
 |---|---|
-| `nanoserve/model.py` | Llama-family decoder. Each sequence in a batch has its own cache slot and start position, so sequences of different lengths that arrived at different times share one forward pass. |
-| `nanoserve/kv_cache.py` | One pre-allocated tensor of attention keys and values. A request owns a slot from admission until it finishes. |
-| `nanoserve/engine.py` | The scheduler. Each step admits waiting requests into free slots, runs their prompts, then generates one token for every running request. A finished request frees its slot immediately. |
-| `nanoserve/sampler.py` | Greedy, temperature, top-k, top-p and seeded sampling, with different settings per request in one batch. |
-| `nanoserve/server.py` | FastAPI server. The engine runs on its own thread and pushes outputs to each request's queue. |
-| `nanoserve/metrics.py` | Per-second activity and per-request timings, kept in memory with a fixed bound. |
-| `nanoserve/static/dashboard.html` | The dashboard: one self-contained page, no external assets. |
-| `nanoserve/mcp_server.py` | MCP tools over the HTTP API. |
-| `nanoserve/loadgen.py` | The synthetic workload shared by the benchmark, the dashboard and the MCP load test. |
+| `llmcarpool/model.py` | Llama-family decoder. Each sequence in a batch has its own cache slot and start position, so sequences of different lengths that arrived at different times share one forward pass. |
+| `llmcarpool/kv_cache.py` | One pre-allocated tensor of attention keys and values. A request owns a slot from admission until it finishes. |
+| `llmcarpool/engine.py` | The scheduler. Each step admits waiting requests into free slots, runs their prompts, then generates one token for every running request. A finished request frees its slot immediately. |
+| `llmcarpool/sampler.py` | Greedy, temperature, top-k, top-p and seeded sampling, with different settings per request in one batch. |
+| `llmcarpool/server.py` | FastAPI server. The engine runs on its own thread and pushes outputs to each request's queue. |
+| `llmcarpool/metrics.py` | Per-second activity and per-request timings, kept in memory with a fixed bound. |
+| `llmcarpool/static/dashboard.html` | The dashboard: one self-contained page, no external assets. |
+| `llmcarpool/mcp_server.py` | MCP tools over the HTTP API. |
+| `llmcarpool/loadgen.py` | The synthetic workload shared by the benchmark, the dashboard and the MCP load test. |
 
 ## Correctness
 
@@ -133,10 +133,10 @@ pytest
 | Mode | Tokens/s | Mean time to first token | Mean latency |
 |---|---:|---:|---:|
 | Hugging Face `generate`, one at a time | 18.3 | 27.2 s | 30.6 s |
-| nanoserve, 1 slot | 18.7 | 26.1 s | 29.4 s |
-| nanoserve, 4 slots | 55.3 | 7.6 s | 11.8 s |
-| nanoserve, 8 slots | 92.2 | 3.4 s | 8.4 s |
-| nanoserve, 16 slots | 119.5 | 1.5 s | 8.6 s |
+| llmcarpool, 1 slot | 18.7 | 26.1 s | 29.4 s |
+| llmcarpool, 4 slots | 55.3 | 7.6 s | 11.8 s |
+| llmcarpool, 8 slots | 92.2 | 3.4 s | 8.4 s |
+| llmcarpool, 16 slots | 119.5 | 1.5 s | 8.6 s |
 
 Reproduce with:
 

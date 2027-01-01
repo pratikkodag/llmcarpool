@@ -5,9 +5,9 @@ import asyncio
 import pytest
 from fastapi.testclient import TestClient
 
-from nanoserve.engine import Engine
-from nanoserve.sampler import SamplingParams
-from nanoserve.server import create_app
+from llmcarpool.engine import Engine
+from llmcarpool.sampler import SamplingParams
+from llmcarpool.server import create_app
 
 from conftest import MODEL_ID
 
@@ -109,7 +109,7 @@ def test_config_endpoint_validates_and_applies(loaded):
 
 def test_mcp_tools_are_registered():
     pytest.importorskip("mcp")
-    from nanoserve import mcp_server
+    from llmcarpool import mcp_server
 
     tools = {t.name: t for t in asyncio.run(mcp_server.mcp.list_tools())}
     assert set(tools) == {"get_status", "get_metrics_history", "list_recent_requests",
@@ -119,10 +119,10 @@ def test_mcp_tools_are_registered():
 
 def test_mcp_reports_unreachable_server(monkeypatch):
     pytest.importorskip("mcp")
-    from nanoserve import mcp_server
+    from llmcarpool import mcp_server
 
     monkeypatch.setattr(mcp_server, "_base_url", "http://127.0.0.1:9")
     from mcp.server.mcpserver.exceptions import ToolError
 
-    with pytest.raises(ToolError, match="no nanoserve server answered"):
+    with pytest.raises(ToolError, match="no llmcarpool server answered"):
         asyncio.run(mcp_server.get_status())

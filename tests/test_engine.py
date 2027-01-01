@@ -2,8 +2,8 @@
 
 import torch
 
-from nanoserve.engine import Engine
-from nanoserve.sampler import SamplingParams, sample
+from llmcarpool.engine import Engine
+from llmcarpool.sampler import SamplingParams, sample
 
 PROMPTS = [
     "Write one sentence about the sea.",

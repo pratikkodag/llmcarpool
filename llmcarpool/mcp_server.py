@@ -1,9 +1,9 @@
-"""MCP server that lets an agent inspect and exercise a running nanoserve.
+"""MCP server that lets an agent inspect and exercise a running llmcarpool.
 
 It is a thin client of the HTTP API, so it reports exactly what the dashboard
-shows. Start nanoserve first, then point an MCP client at:
+shows. Start llmcarpool first, then point an MCP client at:
 
-    nanoserve-mcp --url http://127.0.0.1:8000
+    llmcarpool-mcp --url http://127.0.0.1:8000
 """
 
 from __future__ import annotations
@@ -17,16 +17,16 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 mcp = MCPServer(
-    "nanoserve",
+    "llmcarpool",
     instructions=(
-        "Tools for a running nanoserve inference server: read its live performance "
+        "Tools for a running llmcarpool inference server: read its live performance "
         "metrics, see what each cache slot is doing, list recent requests with their "
         "timings, run a synthetic load test, change engine settings while it runs, "
         "and send a test prompt."
     ),
 )
 
-_base_url = os.environ.get("NANOSERVE_URL", "http://127.0.0.1:8000")
+_base_url = os.environ.get("LLMCARPOOL_URL", "http://127.0.0.1:8000")
 
 
 async def _call(method: str, path: str, timeout: float = 30.0, **kwargs: Any) -> Any:
@@ -35,20 +35,20 @@ async def _call(method: str, path: str, timeout: float = 30.0, **kwargs: Any) ->
             response = await client.request(method, path, **kwargs)
     except httpx.ConnectError as exc:
         raise ToolError(
-            f"no nanoserve server answered at {_base_url}; start one with "
-            "`nanoserve <model>` or pass --url"
+            f"no llmcarpool server answered at {_base_url}; start one with "
+            "`llmcarpool <model>` or pass --url"
         ) from exc
     except httpx.TimeoutException as exc:
-        raise ToolError(f"nanoserve at {_base_url} did not answer within {timeout:.0f} seconds") from exc
+        raise ToolError(f"llmcarpool at {_base_url} did not answer within {timeout:.0f} seconds") from exc
     except httpx.HTTPError as exc:
-        raise ToolError(f"request to nanoserve at {_base_url} failed: {exc}") from exc
+        raise ToolError(f"request to llmcarpool at {_base_url} failed: {exc}") from exc
     if response.status_code >= 400:
         # ToolError text reaches the agent, so it can correct the call.
         try:
             detail = response.json().get("detail", response.text)
         except ValueError:
             detail = response.text or response.reason_phrase
-        raise ToolError(f"nanoserve returned {response.status_code}: {detail}")
+        raise ToolError(f"llmcarpool returned {response.status_code}: {detail}")
     return response.json()
 
 
@@ -142,8 +142,8 @@ async def generate(prompt: str, max_tokens: int = 64, temperature: float = 0.0) 
 
 def main() -> None:
     global _base_url
-    parser = argparse.ArgumentParser(prog="nanoserve-mcp", description=__doc__.splitlines()[0])
-    parser.add_argument("--url", default=_base_url, help="address of the running nanoserve server")
+    parser = argparse.ArgumentParser(prog="llmcarpool-mcp", description=__doc__.splitlines()[0])
+    parser.add_argument("--url", default=_base_url, help="address of the running llmcarpool server")
     args = parser.parse_args()
     _base_url = args.url.rstrip("/")
     mcp.run()  # stdio transport

@@ -22,10 +22,10 @@ from fastapi import FastAPI, HTTPException, Request as HTTPRequest
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from nanoserve._version import __version__
-from nanoserve.engine import Engine, RequestOutput
-from nanoserve.loadgen import build_prompts, summarize
-from nanoserve.sampler import SamplingParams
+from llmcarpool._version import __version__
+from llmcarpool.engine import Engine, RequestOutput
+from llmcarpool.loadgen import build_prompts, summarize
+from llmcarpool.sampler import SamplingParams
 
 DASHBOARD = Path(__file__).parent / "static" / "dashboard.html"
 
@@ -87,7 +87,7 @@ def create_app(engine: Engine, tokenizer, model_name: str) -> FastAPI:
         finally:
             engine.stop()
 
-    app = FastAPI(title="nanoserve", lifespan=lifespan)
+    app = FastAPI(title="llmcarpool", lifespan=lifespan)
 
     async def outputs(prompt_ids: list[int], params: SamplingParams) -> AsyncIterator[RequestOutput]:
         loop = asyncio.get_running_loop()
@@ -182,7 +182,7 @@ def create_app(engine: Engine, tokenizer, model_name: str) -> FastAPI:
 
     @app.get("/v1/models")
     async def models() -> dict[str, Any]:
-        return {"object": "list", "data": [{"id": model_name, "object": "model", "owned_by": "nanoserve"}]}
+        return {"object": "list", "data": [{"id": model_name, "object": "model", "owned_by": "llmcarpool"}]}
 
     @app.get("/", include_in_schema=False)
     async def dashboard() -> HTMLResponse:
@@ -298,7 +298,7 @@ def create_app(engine: Engine, tokenizer, model_name: str) -> FastAPI:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(prog="nanoserve", description="Serve a model over an OpenAI-compatible API.")
+    parser = argparse.ArgumentParser(prog="llmcarpool", description="Serve a model over an OpenAI-compatible API.")
     parser.add_argument("model", help="Hugging Face repo id or local directory")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
@@ -312,16 +312,16 @@ def main() -> None:
     import uvicorn
     from transformers import AutoTokenizer
 
-    from nanoserve.model import load_model
+    from llmcarpool.model import load_model
 
     if args.threads:
         torch.set_num_threads(args.threads)
     model, model_dir = load_model(args.model, device=args.device, dtype=getattr(torch, args.dtype))
     tokenizer = AutoTokenizer.from_pretrained(model_dir)
     engine = Engine(model, tokenizer, max_slots=args.max_slots, max_ctx=args.max_ctx)
-    print(f"nanoserve: {args.model} on {args.device}, {args.max_slots} slots x {args.max_ctx} tokens, "
+    print(f"llmcarpool: {args.model} on {args.device}, {args.max_slots} slots x {args.max_ctx} tokens, "
           f"KV cache {engine.cache.nbytes / 2**20:.0f} MiB")
-    print(f"nanoserve: dashboard at http://{args.host}:{args.port}/")
+    print(f"llmcarpool: dashboard at http://{args.host}:{args.port}/")
     uvicorn.run(create_app(engine, tokenizer, args.model), host=args.host, port=args.port)
 
 

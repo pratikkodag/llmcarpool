@@ -2,8 +2,8 @@ import json
 
 from fastapi.testclient import TestClient
 
-from nanoserve.engine import Engine
-from nanoserve.server import create_app
+from llmcarpool.engine import Engine
+from llmcarpool.server import create_app
 
 from conftest import MODEL_ID
 

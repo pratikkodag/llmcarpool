@@ -21,10 +21,10 @@ from pathlib import Path
 
 import torch
 
-from nanoserve.engine import Engine
-from nanoserve.loadgen import build_prompts, summarize
-from nanoserve.model import load_model
-from nanoserve.sampler import SamplingParams
+from llmcarpool.engine import Engine
+from llmcarpool.loadgen import build_prompts, summarize
+from llmcarpool.model import load_model
+from llmcarpool.sampler import SamplingParams
 
 
 def run_engine(model, tokenizer, prompts, max_tokens: int, slots: int, max_ctx: int) -> dict:
