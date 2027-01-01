@@ -46,8 +46,11 @@ model, model_dir = load_model("HuggingFaceTB/SmolLM2-135M-Instruct")
 tokenizer = AutoTokenizer.from_pretrained(model_dir)
 engine = Engine(model, tokenizer, max_slots=8, max_ctx=1024)
 
-engine.submit(tokenizer("The sea is").input_ids, SamplingParams(max_tokens=20),
-              lambda out: print(out.text, end="", flush=True))
+engine.submit(
+    tokenizer("The sea is").input_ids,
+    SamplingParams(max_tokens=20),
+    lambda out: print(out.text, end="", flush=True),
+)
 while engine.has_work():
     engine.step()
 ```
@@ -155,6 +158,10 @@ The comparison is against sequential Hugging Face generation, not against anothe
 - Chunked prefill, so a long prompt does not stall other requests
 - Paged cache with prefix caching for shared prompt prefixes
 - GPU testing and benchmarks
+
+## Contributing
+
+Work happens on branches cut from `staging` and arrives through pull requests; tests, lint and a short description check must pass before a merge. [AGENTS.md](AGENTS.md) has the rules, the setup commands and the branch flow. The [roadmap](https://github.com/pratikkodag/llmcarpool/issues/39) lists what is planned.
 
 ## Licence
 
