@@ -1,0 +1,159 @@
+# nanoserve
+
+A small LLM inference engine with continuous batching, written from scratch on PyTorch. It serves a model over an OpenAI-compatible API and is short enough to read in an afternoon.
+
+It runs on CPU today, on Windows, Linux and macOS. The code is device-neutral, but GPU runs have not been tested yet.
+
+## Status
+
+Early. One model family is supported: Llama-architecture checkpoints in Hugging Face safetensors format (for example SmolLM2 and other Llama-style models). See [Roadmap](#roadmap) for what comes next.
+
+## Install
+
+```bash
+git clone <this repo>
+cd nanoserve
+pip install -e ".[dev]"
+```
+
+## Use
+
+Start a server:
+
+```bash
+nanoserve HuggingFaceTB/SmolLM2-135M-Instruct --max-slots 8 --max-ctx 1024
+```
+
+Call it with any OpenAI client:
+
+```bash
+curl http://127.0.0.1:8000/v1/chat/completions -H "Content-Type: application/json" -d '{
+  "messages": [{"role": "user", "content": "Name three colours."}],
+  "max_tokens": 32,
+  "stream": true
+}'
+```
+
+Or use the engine directly:
+
+```python
+from transformers import AutoTokenizer
+from nanoserve import Engine, SamplingParams, load_model
+
+model, model_dir = load_model("HuggingFaceTB/SmolLM2-135M-Instruct")
+tokenizer = AutoTokenizer.from_pretrained(model_dir)
+engine = Engine(model, tokenizer, max_slots=8, max_ctx=1024)
+
+engine.submit(tokenizer("The sea is").input_ids, SamplingParams(max_tokens=20),
+              lambda out: print(out.text, end="", flush=True))
+while engine.has_work():
+    engine.step()
+```
+
+Endpoints: `/v1/chat/completions`, `/v1/completions`, `/v1/models`, `/health`.
+
+## Dashboard
+
+Open `http://127.0.0.1:8000/` while the server runs. It shows throughput, running and waiting requests, time to first token, time per token, what each cache slot is doing and the timings of recent requests, refreshed every second. The "Run load test" button sends synthetic requests so you can watch the engine under load.
+
+![Dashboard](docs/dashboard.png)
+
+The same data is available as JSON from `GET /api/stats`.
+
+## Tuning while it runs
+
+Three settings can change without a restart:
+
+| Setting | Effect |
+|---|---|
+| `max_active` | Requests generated in parallel, up to `--max-slots`. Higher raises total throughput and slows each request's tokens. |
+| `max_prefill_tokens` | Prompt tokens admitted per step. Lower keeps running requests streaming smoothly when new prompts arrive. |
+| `threads` | CPU threads PyTorch uses. |
+
+```bash
+curl http://127.0.0.1:8000/api/config
+curl -X POST http://127.0.0.1:8000/api/config -H "Content-Type: application/json" -d '{"max_active": 4}'
+```
+
+Changes are not saved across restarts.
+
+## For agents: MCP server
+
+`nanoserve-mcp` exposes a running server to any MCP client, so an agent can read the metrics, run a load test, change a setting and measure again.
+
+```bash
+pip install -e ".[mcp]"
+nanoserve-mcp --url http://127.0.0.1:8000
+```
+
+Example client configuration:
+
+```json
+{
+  "mcpServers": {
+    "nanoserve": { "command": "nanoserve-mcp", "args": ["--url", "http://127.0.0.1:8000"] }
+  }
+}
+```
+
+Tools: `get_status`, `get_metrics_history`, `list_recent_requests`, `run_load_test`, `get_tunables`, `set_tunables`, `generate`.
+
+The server has no authentication. Keep it on `127.0.0.1` unless you put your own access control in front of it.
+
+## How it works
+
+| Module | What it does |
+|---|---|
+| `nanoserve/model.py` | Llama-family decoder. Each sequence in a batch has its own cache slot and start position, so sequences of different lengths that arrived at different times share one forward pass. |
+| `nanoserve/kv_cache.py` | One pre-allocated tensor of attention keys and values. A request owns a slot from admission until it finishes. |
+| `nanoserve/engine.py` | The scheduler. Each step admits waiting requests into free slots, runs their prompts, then generates one token for every running request. A finished request frees its slot immediately. |
+| `nanoserve/sampler.py` | Greedy, temperature, top-k, top-p and seeded sampling, with different settings per request in one batch. |
+| `nanoserve/server.py` | FastAPI server. The engine runs on its own thread and pushes outputs to each request's queue. |
+| `nanoserve/metrics.py` | Per-second activity and per-request timings, kept in memory with a fixed bound. |
+| `nanoserve/static/dashboard.html` | The dashboard: one self-contained page, no external assets. |
+| `nanoserve/mcp_server.py` | MCP tools over the HTTP API. |
+| `nanoserve/loadgen.py` | The synthetic workload shared by the benchmark, the dashboard and the MCP load test. |
+
+## Correctness
+
+The tests check that:
+
+- logits match the Hugging Face reference implementation,
+- decoding through the cache matches a full forward pass,
+- a request gets the same tokens batched as it gets alone.
+
+```bash
+pytest
+```
+
+## Benchmark
+
+16 chat requests arriving at once, 64 tokens each, greedy. SmolLM2-135M-Instruct, float32, Intel Core Ultra 7 155U (12 threads), PyTorch 2.16 CPU. Single run.
+
+| Mode | Tokens/s | Mean time to first token | Mean latency |
+|---|---:|---:|---:|
+| Hugging Face `generate`, one at a time | 18.3 | 27.2 s | 30.6 s |
+| nanoserve, 1 slot | 18.7 | 26.1 s | 29.4 s |
+| nanoserve, 4 slots | 55.3 | 7.6 s | 11.8 s |
+| nanoserve, 8 slots | 92.2 | 3.4 s | 8.4 s |
+| nanoserve, 16 slots | 119.5 | 1.5 s | 8.6 s |
+
+Reproduce with:
+
+```bash
+python bench/run.py --requests 16 --max-tokens 64 --slots 1 4 8 16
+```
+
+The comparison is against sequential Hugging Face generation, not against another batching server.
+
+## Roadmap
+
+- More model families through one configurable decoder (Qwen, Mistral, Phi-3, Gemma), each verified against reference outputs
+- More weight formats behind a loader interface (PyTorch `.bin`, GGUF)
+- Chunked prefill, so a long prompt does not stall other requests
+- Paged cache with prefix caching for shared prompt prefixes
+- GPU testing and benchmarks
+
+## Licence
+
+Apache 2.0. See [LICENSE](LICENSE).
