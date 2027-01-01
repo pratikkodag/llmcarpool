@@ -43,8 +43,14 @@ def open_page(browser):
         contexts.append(context)
         page = context.new_page()
         page.on("pageerror", lambda exc: problems.append(f"page error: {exc}"))
-        page.on("console", lambda msg: problems.append(f"console: {msg.text}")
-                if msg.type == "error" and "Failed to load resource" not in msg.text else None)
+        page.on(
+            "console",
+            lambda msg: (
+                problems.append(f"console: {msg.text}")
+                if msg.type == "error" and "Failed to load resource" not in msg.text
+                else None
+            ),
+        )
         page.goto(url)
         page.wait_for_selector("#tiles .tile")
         return page
@@ -85,13 +91,19 @@ def test_load_test_button_updates_the_page(start_server, open_page):
     page.fill("#loadT", "4")
     page.click("#loadBtn")
     page.wait_for_function(
-        "document.getElementById('loadResult').textContent.includes('3 requests finished')", timeout=90_000)
+        "document.getElementById('loadResult').textContent.includes('3 requests finished')", timeout=90_000
+    )
     assert page.is_enabled("#loadBtn") and page.inner_text("#loadBtn") == "Run load test"
 
     # The next refresh shows the three requests and the new totals.
     page.wait_for_function("document.querySelectorAll('#requests table tr').length === 4", timeout=10_000)
     rows = page.locator("#requests table tr")
-    assert rows.nth(0).locator("th").all_inner_texts()[:4] == ["Request", "Finished", "Prompt tokens", "Output tokens"]
+    assert rows.nth(0).locator("th").all_inner_texts()[:4] == [
+        "Request",
+        "Finished",
+        "Prompt tokens",
+        "Output tokens",
+    ]
     for i in (1, 2, 3):
         cells = rows.nth(i).locator("td").all_inner_texts()
         assert cells[3] == "4" and cells[-1] == "Token limit"
@@ -107,11 +119,15 @@ def test_busy_slots_show_progress(start_server, open_page):
     page.fill("#loadN", "2")
     page.fill("#loadT", "200")
     page.click("#loadBtn")
-    page.wait_for_function("document.querySelectorAll('#slots .slot:not(.idle)').length === 2", timeout=30_000)
+    page.wait_for_function(
+        "document.querySelectorAll('#slots .slot:not(.idle)').length === 2", timeout=30_000
+    )
     busy = page.locator("#slots .slot:not(.idle)").first
     assert busy.locator(".req").inner_text().startswith("req-")
     assert "/ " in busy.locator(".sub").inner_text()
-    assert page.locator("#tiles .tile", has_text="Running").first.locator(".value").inner_text().startswith("2")
+    assert (
+        page.locator("#tiles .tile", has_text="Running").first.locator(".value").inner_text().startswith("2")
+    )
     for req in list(server.engine.running):
         req.cancel()  # do not wait for 400 tokens
     page.wait_for_function("!document.getElementById('loadBtn').disabled", timeout=30_000)
@@ -137,7 +153,11 @@ def test_chart_table_view_lists_every_second(start_server, open_page):
     assert page.locator("#chartQueue summary").inner_text() == "Show as table"
     page.click("#chartQueue summary")
     page.wait_for_selector("#chartQueue table tr")
-    assert page.locator("#chartQueue table tr").first.locator("th").all_inner_texts() == ["Time", "Running", "Waiting"]
+    assert page.locator("#chartQueue table tr").first.locator("th").all_inner_texts() == [
+        "Time",
+        "Running",
+        "Waiting",
+    ]
 
 
 def test_chart_tooltip_by_mouse_and_keyboard(start_server, open_page):
@@ -160,7 +180,8 @@ def test_chart_tooltip_by_mouse_and_keyboard(start_server, open_page):
     first = tip.locator(".when").inner_text()
     page.keyboard.press("ArrowLeft")
     page.wait_for_function(
-        "t => document.querySelector('#chartQueue .tip .when').textContent !== t", arg=first)
+        "t => document.querySelector('#chartQueue .tip .when').textContent !== t", arg=first
+    )
     page.keyboard.press("Escape")
     tip.wait_for(state="hidden")
 
@@ -178,7 +199,9 @@ def test_lost_connection_is_shown_and_keeps_the_last_frame(start_server, open_pa
     page = open_page(server.url)
     tiles_before = page.locator("#tiles .tile").count()
     server.stop()
-    page.wait_for_function("document.getElementById('status').textContent.includes('Not responding')", timeout=15_000)
+    page.wait_for_function(
+        "document.getElementById('status').textContent.includes('Not responding')", timeout=15_000
+    )
     assert "stale" in page.get_attribute("#root", "class")
     assert page.locator("#tiles .tile").count() == tiles_before
     assert page.locator("#chartTokens svg").count() == 1

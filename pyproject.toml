@@ -32,7 +32,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-cov", "httpx", "playwright"]
+dev = ["pytest", "pytest-cov", "pytest-timeout", "httpx", "playwright", "ruff==0.17.8", "pre-commit"]
 mcp = ["mcp>=2", "httpx"]
 
 [project.urls]
@@ -54,3 +54,16 @@ llmcarpool = ["static/*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# A hung test fails after five minutes instead of blocking the run.
+timeout = 300
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.ruff.lint]
+# Syntax errors, pyflakes, import order and likely bugs. Style is the formatter's job.
+select = ["E4", "E7", "E9", "F", "I", "B"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["llmcarpool"]

@@ -13,12 +13,12 @@ import json
 import time
 import uuid
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any, AsyncIterator, Literal
 
-from pathlib import Path
-
 import torch
-from fastapi import FastAPI, HTTPException, Request as HTTPRequest
+from fastapi import FastAPI, HTTPException
+from fastapi import Request as HTTPRequest
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -229,8 +229,10 @@ def create_app(engine: Engine, tokenizer, model_name: str) -> FastAPI:
             engine.configure(**changes)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        return {name: {**spec, "value": changes.get(name, spec["value"])}
-                for name, spec in engine.tunables().items()}
+        return {
+            name: {**spec, "value": changes.get(name, spec["value"])}
+            for name, spec in engine.tunables().items()
+        }
 
     load_lock = asyncio.Lock()
 
@@ -266,14 +268,19 @@ def create_app(engine: Engine, tokenizer, model_name: str) -> FastAPI:
             wall = time.perf_counter() - start
             reqs = [req for req, _ in pending]
             result = summarize(
-                "loadtest", wall,
+                "loadtest",
+                wall,
                 [r.first_token_time - start for r in reqs],
                 [r.finish_time - start for r in reqs],
                 sum(len(r.output_ids) for r in reqs),
             )
             del result["mode"]
-            return {"requests": body.requests, "max_tokens": body.max_tokens,
-                    "max_slots": engine.max_slots, **result}
+            return {
+                "requests": body.requests,
+                "max_tokens": body.max_tokens,
+                "max_slots": engine.max_slots,
+                **result,
+            }
 
     @app.post("/v1/completions")
     async def completions(body: CompletionRequest, http: HTTPRequest):
@@ -298,7 +305,9 @@ def create_app(engine: Engine, tokenizer, model_name: str) -> FastAPI:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(prog="llmcarpool", description="Serve a model over an OpenAI-compatible API.")
+    parser = argparse.ArgumentParser(
+        prog="llmcarpool", description="Serve a model over an OpenAI-compatible API."
+    )
     parser.add_argument("model", help="Hugging Face repo id or local directory")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
@@ -319,8 +328,10 @@ def main() -> None:
     model, model_dir = load_model(args.model, device=args.device, dtype=getattr(torch, args.dtype))
     tokenizer = AutoTokenizer.from_pretrained(model_dir)
     engine = Engine(model, tokenizer, max_slots=args.max_slots, max_ctx=args.max_ctx)
-    print(f"llmcarpool: {args.model} on {args.device}, {args.max_slots} slots x {args.max_ctx} tokens, "
-          f"KV cache {engine.cache.nbytes / 2**20:.0f} MiB")
+    print(
+        f"llmcarpool: {args.model} on {args.device}, {args.max_slots} slots x {args.max_ctx} tokens, "
+        f"KV cache {engine.cache.nbytes / 2**20:.0f} MiB"
+    )
     print(f"llmcarpool: dashboard at http://{args.host}:{args.port}/")
     uvicorn.run(create_app(engine, tokenizer, args.model), host=args.host, port=args.port)
 

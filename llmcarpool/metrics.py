@@ -45,8 +45,13 @@ class Metrics:
         return bucket
 
     def on_step(
-        self, started: float, ended: float, generated: int, prompt_tokens: int,
-        running: int, waiting: int,
+        self,
+        started: float,
+        ended: float,
+        generated: int,
+        prompt_tokens: int,
+        running: int,
+        waiting: int,
     ) -> None:
         """Record one engine step. Times are wall-clock seconds."""
         with self._lock:

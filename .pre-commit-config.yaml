@@ -1,0 +1,8 @@
+# Local mirror of the Lint workflow. Install once per clone:
+#   pip install pre-commit && pre-commit install
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8  # keep the same as in pyproject.toml and .github/workflows/lint.yml
+    hooks:
+      - id: ruff-format
+      - id: ruff

@@ -42,8 +42,9 @@ def start_server(loaded):
             probe.bind(("127.0.0.1", 0))
             port = probe.getsockname()[1]
         server = uvicorn.Server(
-            uvicorn.Config(create_app(engine, tokenizer, model_name), host="127.0.0.1", port=port,
-                           log_level="warning")
+            uvicorn.Config(
+                create_app(engine, tokenizer, model_name), host="127.0.0.1", port=port, log_level="warning"
+            )
         )
         thread = threading.Thread(target=server.run, daemon=True)
         thread.start()

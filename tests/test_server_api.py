@@ -2,12 +2,11 @@
 
 import json
 
+from conftest import MODEL_ID
 from fastapi.testclient import TestClient
 
 from llmcarpool.engine import Engine
 from llmcarpool.server import create_app
-
-from conftest import MODEL_ID
 
 
 def make(loaded, slots=2):
@@ -33,8 +32,12 @@ def test_health_and_model_list(loaded):
 
 def test_chat_stream_shape(loaded):
     client, _ = make(loaded)
-    payload = {"messages": [{"role": "user", "content": "Count to three."}],
-               "max_tokens": 10, "temperature": 0, "stream": True}
+    payload = {
+        "messages": [{"role": "user", "content": "Count to three."}],
+        "max_tokens": 10,
+        "temperature": 0,
+        "stream": True,
+    }
     with client:
         with client.stream("POST", "/v1/chat/completions", json=payload) as r:
             assert r.headers["content-type"].startswith("text/event-stream")
@@ -58,8 +61,10 @@ def test_chat_stream_shape(loaded):
 def test_usage_adds_up(loaded):
     client, _ = make(loaded)
     with client:
-        body = client.post("/v1/completions", json={"prompt": "The sea is", "max_tokens": 5,
-                                                    "temperature": 0, "ignore_eos": True}).json()
+        body = client.post(
+            "/v1/completions",
+            json={"prompt": "The sea is", "max_tokens": 5, "temperature": 0, "ignore_eos": True},
+        ).json()
     usage = body["usage"]
     assert usage["completion_tokens"] == 5
     assert usage["total_tokens"] == usage["prompt_tokens"] + 5
@@ -69,10 +74,15 @@ def test_usage_adds_up(loaded):
 def test_max_completion_tokens_is_honoured(loaded):
     client, _ = make(loaded)
     with client:
-        body = client.post("/v1/chat/completions", json={
-            "messages": [{"role": "user", "content": "Tell me a long story."}],
-            "max_completion_tokens": 4, "temperature": 0, "ignore_eos": True,
-        }).json()
+        body = client.post(
+            "/v1/chat/completions",
+            json={
+                "messages": [{"role": "user", "content": "Tell me a long story."}],
+                "max_completion_tokens": 4,
+                "temperature": 0,
+                "ignore_eos": True,
+            },
+        ).json()
     assert body["usage"]["completion_tokens"] == 4
     assert body["choices"][0]["finish_reason"] == "length"
 
@@ -97,8 +107,9 @@ def test_system_message_reaches_the_prompt(loaded):
 
     def prompt_tokens(system):
         messages = [{"role": "system", "content": system}, user] if system else [user]
-        return client.post("/v1/chat/completions",
-                           json={"messages": messages, "max_tokens": 1}).json()["usage"]["prompt_tokens"]
+        return client.post("/v1/chat/completions", json={"messages": messages, "max_tokens": 1}).json()[
+            "usage"
+        ]["prompt_tokens"]
 
     with client:
         short = prompt_tokens("Be brief.")
@@ -130,9 +141,12 @@ def test_concurrent_requests_share_the_engine(loaded):
     client, engine = make(loaded, slots=2)
     prompts = ["The sea is", "A mountain is", "Bread is made", "Bees make", "Rain falls"]
     with client:
+
         def ask(prompt):
-            return client.post("/v1/completions", json={"prompt": prompt, "max_tokens": 6,
-                                                        "temperature": 0, "ignore_eos": True}).json()
+            return client.post(
+                "/v1/completions",
+                json={"prompt": prompt, "max_tokens": 6, "temperature": 0, "ignore_eos": True},
+            ).json()
 
         alone = [ask(p)["choices"][0]["text"] for p in prompts]
         with ThreadPoolExecutor(max_workers=5) as pool:

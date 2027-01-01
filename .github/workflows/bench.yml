@@ -1,0 +1,65 @@
+name: Benchmark
+
+# The heavier tier: not run on every pull request. Start it by hand, or add
+# the `run-bench` label to a pull request that claims a speed change.
+# GitHub's shared machines are noisy and differ from run to run, so compare
+# only numbers from the same run, never against the README's laptop numbers.
+on:
+  workflow_dispatch:
+    inputs:
+      requests:
+        description: Requests sent at once
+        default: "16"
+      max_tokens:
+        description: Tokens generated per request
+        default: "64"
+  pull_request:
+    types: [labeled]
+
+concurrency:
+  group: bench-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'run-bench'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      REQUESTS: ${{ github.event.inputs.requests || '16' }}
+      MAX_TOKENS: ${{ github.event.inputs.max_tokens || '64' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/huggingface
+          key: hf-smollm2-135m-${{ runner.os }}
+      - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install -e .
+      - name: Run benchmark
+        run: |
+          python bench/run.py --requests "$REQUESTS" --max-tokens "$MAX_TOKENS" \
+            --slots 1 4 8 16 --out bench-result.json | tee bench-output.txt
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Benchmark ($REQUESTS requests, $MAX_TOKENS tokens each, shared runner)"
+            echo '```'
+            sed -n '/^mode /,$p' bench-output.txt
+            echo '```'
+            echo "Shared runners are noisy. Compare rows within this run only."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: bench-result
+          path: bench-result.json
+          retention-days: 30

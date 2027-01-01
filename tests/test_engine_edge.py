@@ -94,7 +94,9 @@ def test_same_seed_reproduces_and_different_seeds_differ(loaded):
         for seed in seeds:
             box, emit = collect()
             boxes.append(box)
-            engine.submit(ids, SamplingParams(max_tokens=12, temperature=1.0, seed=seed, ignore_eos=True), emit)
+            engine.submit(
+                ids, SamplingParams(max_tokens=12, temperature=1.0, seed=seed, ignore_eos=True), emit
+            )
         drain(engine)
         return [b["ids"] for b in boxes]
 
@@ -130,8 +132,14 @@ def test_settings_are_validated_and_applied(loaded):
     engine = Engine(model, tokenizer, max_slots=4, max_ctx=64)
     before = torch.get_num_threads()
     try:
-        for bad in ({"max_active": 0}, {"max_active": 5}, {"max_active": True}, {"max_active": 2.0},
-                    {"threads": 0}, {"nope": 1}):
+        for bad in (
+            {"max_active": 0},
+            {"max_active": 5},
+            {"max_active": True},
+            {"max_active": 2.0},
+            {"threads": 0},
+            {"nope": 1},
+        ):
             with pytest.raises(ValueError):
                 engine.configure(**bad)
         assert engine.max_active == 4  # a rejected change leaves everything as it was

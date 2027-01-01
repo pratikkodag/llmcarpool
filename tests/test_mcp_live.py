@@ -6,11 +6,10 @@ import pytest
 
 pytest.importorskip("mcp")
 
+from conftest import MODEL_ID  # noqa: E402
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
 
 from llmcarpool import mcp_server  # noqa: E402
-
-from conftest import MODEL_ID  # noqa: E402
 
 
 @pytest.fixture

@@ -9,9 +9,15 @@ from llmcarpool.kv_cache import KVCache
 from llmcarpool.model import ModelConfig
 
 LLAMA_CONFIG = {
-    "model_type": "llama", "vocab_size": 100, "hidden_size": 32, "intermediate_size": 64,
-    "num_hidden_layers": 2, "num_attention_heads": 4, "num_key_value_heads": 2,
-    "max_position_embeddings": 128, "eos_token_id": 2,
+    "model_type": "llama",
+    "vocab_size": 100,
+    "hidden_size": 32,
+    "intermediate_size": 64,
+    "num_hidden_layers": 2,
+    "num_attention_heads": 4,
+    "num_key_value_heads": 2,
+    "max_position_embeddings": 128,
+    "eos_token_id": 2,
 }
 
 
@@ -33,12 +39,15 @@ def test_config_accepts_a_list_of_end_tokens(tmp_path):
     assert ModelConfig.from_json(write_config(tmp_path, eos_token_id=None)).eos_token_ids == ()
 
 
-@pytest.mark.parametrize("changes, message", [
-    ({"model_type": "gpt2"}, "unsupported model_type"),
-    ({"hidden_act": "gelu"}, "unsupported hidden_act"),
-    ({"attention_bias": True}, "biases are not supported"),
-    ({"mlp_bias": True}, "biases are not supported"),
-])
+@pytest.mark.parametrize(
+    "changes, message",
+    [
+        ({"model_type": "gpt2"}, "unsupported model_type"),
+        ({"hidden_act": "gelu"}, "unsupported hidden_act"),
+        ({"attention_bias": True}, "biases are not supported"),
+        ({"mlp_bias": True}, "biases are not supported"),
+    ],
+)
 def test_unsupported_models_fail_loudly(tmp_path, changes, message):
     with pytest.raises(ValueError, match=message):
         ModelConfig.from_json(write_config(tmp_path, **changes))
@@ -78,7 +87,9 @@ def test_a_reused_slot_is_not_affected_by_its_previous_owner(loaded):
     """Stale keys left in a freed slot must not leak into the next request."""
     model, tokenizer, _ = loaded
     short = tokenizer("Hello", return_tensors="pt").input_ids
-    long = tokenizer("The quick brown fox jumps over the lazy dog again and again", return_tensors="pt").input_ids
+    long = tokenizer(
+        "The quick brown fox jumps over the lazy dog again and again", return_tensors="pt"
+    ).input_ids
     slot, start = torch.tensor([0]), torch.tensor([0])
 
     clean = model(short, slot, start, model.new_cache(1, 64))

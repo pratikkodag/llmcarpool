@@ -9,11 +9,22 @@ from __future__ import annotations
 import statistics
 
 TOPICS = [
-    "the ocean", "a mountain village", "how bread is made", "the history of the bicycle",
-    "why leaves change colour", "a day in the life of a lighthouse keeper", "the rules of chess",
-    "how rainbows form", "a small robot learning to paint", "the benefits of walking",
-    "how bees make honey", "the first day at a new school", "why we sleep", "a trip by train",
-    "how a compass works", "the life of a river",
+    "the ocean",
+    "a mountain village",
+    "how bread is made",
+    "the history of the bicycle",
+    "why leaves change colour",
+    "a day in the life of a lighthouse keeper",
+    "the rules of chess",
+    "how rainbows form",
+    "a small robot learning to paint",
+    "the benefits of walking",
+    "how bees make honey",
+    "the first day at a new school",
+    "why we sleep",
+    "a trip by train",
+    "how a compass works",
+    "the life of a river",
 ]
 
 
