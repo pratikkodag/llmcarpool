@@ -48,6 +48,7 @@ class Request:
     finish_time: float | None = None
     output_ids: list[int] = field(default_factory=list)
     cancelled: bool = False
+    source: str = "api"  # who sent it: "api", "loadtest" or "dashboard"
     # Engine-owned state.
     slot: int = -1
     pos: int = 0  # tokens of this sequence already in the cache
@@ -112,13 +113,20 @@ class Engine:
         self.tokenizer = tokenizer
         self.max_slots = max_slots
         self.max_ctx = max_ctx
-        self.max_prefill_tokens = max_prefill_tokens
+        # Never more than the cache can hold, so the value always sits inside its allowed range.
+        self.max_prefill_tokens = min(max_prefill_tokens, max_slots * max_ctx)
         self.max_active = max_slots  # runtime limit on parallel requests, <= max_slots
         self._pending_config: dict[str, int] = {}
         self.cache = model.new_cache(max_slots, max_ctx)
         self.device = model.lm_head.weight.device
         self.stats = EngineStats()
         self.metrics = Metrics()
+
+        # Constants for the compute estimate (see `flops_for`).
+        cfg = model.cfg
+        self._layer_params = sum(p.numel() for p in model.model.layers.parameters())
+        self._head_params = cfg.vocab_size * cfg.hidden_size
+        self._attn_per_context_token = 4 * cfg.num_hidden_layers * cfg.hidden_size
 
         eos = set(model.cfg.eos_token_ids)
         if tokenizer is not None and tokenizer.eos_token_id is not None:
@@ -140,6 +148,7 @@ class Engine:
         params: SamplingParams,
         emit: Callable[[RequestOutput], None],
         request_id: str | None = None,
+        source: str = "api",
     ) -> Request:
         """Queue a request. ``emit`` is called from the engine thread."""
         if not prompt_ids:
@@ -154,6 +163,7 @@ class Engine:
             prompt_ids=list(prompt_ids),
             params=params,
             emit=emit,
+            source=source,
         )
         if params.seed is not None:
             req.generator = torch.Generator(device=self.device).manual_seed(params.seed)
@@ -231,6 +241,21 @@ class Engine:
             else:
                 setattr(self, name, value)
 
+    def flops_for(self, tokens: int, context_sum: int, sampled: int) -> float:
+        """Estimated floating-point operations for a piece of work.
+
+        Two per layer weight for every token that passes through the layers,
+        two per output-layer weight for every token sampled, and an attention
+        term that grows with how much context each token looks back over
+        (`context_sum` adds up that context across the tokens). A rule of
+        thumb for comparing models and machines, not a measurement.
+        """
+        return float(
+            2 * self._layer_params * tokens
+            + 2 * self._head_params * sampled
+            + self._attn_per_context_token * context_sum
+        )
+
     def has_work(self) -> bool:
         return bool(self.waiting or self.running)
 
@@ -243,19 +268,30 @@ class Engine:
         self._drop_cancelled()
         admitted = self._admit()
         prompt_tokens = sum(len(r.prompt_ids) for r in admitted)
+        by_source: dict[str, int] = {}
+        for r in admitted:
+            by_source[r.source] = by_source.get(r.source, 0) + 1
+        # A prompt of n tokens: token i looks back over i earlier ones.
+        context_sum = sum(len(r.prompt_ids) * (len(r.prompt_ids) - 1) // 2 for r in admitted)
         if admitted:
             self._prefill(admitted)
-        decoded = len(self.running)
-        if self.running:
+        decoding = list(self.running)
+        for r in decoding:
+            by_source[r.source] = by_source.get(r.source, 0) + 1
+        context_sum += sum(r.pos for r in decoding)
+        if decoding:
             self._decode()
         self.stats.steps += 1
+        generated = len(admitted) + len(decoding)
         self.metrics.on_step(
             started,
             time.time(),
-            len(admitted) + decoded,
+            generated,
             prompt_tokens,
-            running=max(decoded, len(admitted)),
+            running=max(len(decoding), len(admitted)),
             waiting=len(self.waiting),
+            flops=self.flops_for(prompt_tokens + len(decoding), context_sum, generated),
+            by_source=by_source,
         )
 
     def active_requests(self) -> list[dict]:
@@ -264,6 +300,7 @@ class Engine:
         return [
             {
                 "id": r.request_id,
+                "source": r.source,
                 "slot": r.slot,
                 "prompt_tokens": len(r.prompt_ids),
                 "generated": len(r.output_ids),

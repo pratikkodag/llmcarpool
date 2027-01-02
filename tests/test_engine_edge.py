@@ -186,3 +186,12 @@ def test_one_token_budget(loaded):
     drain(engine)
     assert len(box["ids"]) == 1 and box["reason"] == "length" and box["outputs"] == 1
     assert box["text"] == tokenizer.decode(box["ids"], skip_special_tokens=True)
+
+
+def test_prefill_budget_never_exceeds_what_the_cache_holds(loaded):
+    """A default larger than the cache would sit outside the setting's own allowed range."""
+    model, tokenizer, _ = loaded
+    engine = Engine(model, tokenizer, max_slots=2, max_ctx=64, max_prefill_tokens=5000)
+    spec = engine.tunables()["max_prefill_tokens"]
+    assert engine.max_prefill_tokens == 128
+    assert spec["min"] <= spec["value"] <= spec["max"]

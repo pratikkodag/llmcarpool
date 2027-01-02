@@ -54,17 +54,21 @@ async def _call(method: str, path: str, timeout: float = 30.0, **kwargs: Any) ->
 @mcp.tool()
 async def get_status() -> dict:
     """Current state of the server: model and configuration, requests running and
-    waiting, what each busy slot is doing, throughput over the last 10 seconds,
-    latency percentiles over recent requests, and lifetime totals."""
+    waiting, memory and CPU use, what each busy slot is doing, throughput over
+    the last 10 seconds, latency percentiles over recent requests, the latency
+    targets and the share of requests meeting them, and lifetime totals."""
     stats = await _call("GET", "/api/stats", params={"window": 10})
-    return {key: stats[key] for key in ("server", "now", "slots", "summary", "totals", "uptime_s")}
+    keys = ("server", "now", "system", "slots", "summary", "targets", "totals", "uptime_s")
+    return {key: stats[key] for key in keys}
 
 
 @mcp.tool()
 async def get_metrics_history(window_seconds: int = 120) -> dict:
     """Per-second history for the last `window_seconds` (10 to 900): tokens
     generated, prompt tokens processed, mean engine step time in milliseconds,
-    and peak running and waiting requests. `t` holds Unix timestamps."""
+    peak running and waiting requests, estimated compute in GFLOPs, and the
+    server process's memory in MB and CPU use in percent. `t` holds Unix
+    timestamps."""
     stats = await _call("GET", "/api/stats", params={"window": window_seconds})
     return stats["series"]
 
