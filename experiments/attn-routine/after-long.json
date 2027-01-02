@@ -1,0 +1,54 @@
+{
+  "model": "HuggingFaceTB/SmolLM2-135M-Instruct",
+  "requests": 16,
+  "max_tokens": 384,
+  "prompt_tokens": [
+    38,
+    45,
+    52,
+    59,
+    40,
+    51,
+    52,
+    58,
+    42,
+    46,
+    52,
+    61,
+    39,
+    46,
+    52,
+    59
+  ],
+  "torch": "2.16.0+cpu",
+  "threads": 12,
+  "machine": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",
+  "results": [
+    {
+      "mode": "engine slots=8",
+      "wall_s": 80.17,
+      "tokens": 6144,
+      "throughput_tok_s": 76.6,
+      "ttft_mean_s": 20.57,
+      "ttft_p95_s": 40.54,
+      "latency_mean_s": 59.78,
+      "latency_p95_s": 80.17,
+      "mean_decode_batch": 8.0,
+      "prefill_s": 1.74,
+      "decode_s": 78.24
+    },
+    {
+      "mode": "engine slots=16",
+      "wall_s": 57.12,
+      "tokens": 6144,
+      "throughput_tok_s": 107.6,
+      "ttft_mean_s": 2.22,
+      "ttft_p95_s": 2.22,
+      "latency_mean_s": 57.12,
+      "latency_p95_s": 57.12,
+      "mean_decode_batch": 16.0,
+      "prefill_s": 2.22,
+      "decode_s": 54.74
+    }
+  ]
+}

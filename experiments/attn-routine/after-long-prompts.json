@@ -1,0 +1,1 @@
+{"label": "after", "threads": 12, "runs": [{"prefill_s": 36.03, "decode_s": 4.07, "decode_tok_s": 22.6, "wall_s": 40.1, "first_tokens": [12322, 30, 378, 3426, 314, 3599]}, {"prefill_s": 40.87, "decode_s": 4.15, "decode_tok_s": 22.2, "wall_s": 45.03, "first_tokens": [12322, 30, 378, 3426, 314, 3599]}]}
