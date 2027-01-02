@@ -1,0 +1,80 @@
+{
+  "model": "HuggingFaceTB/SmolLM2-135M-Instruct",
+  "requests": 16,
+  "max_tokens": 64,
+  "prompt_tokens": [
+    38,
+    45,
+    52,
+    59,
+    40,
+    51,
+    52,
+    58,
+    42,
+    46,
+    52,
+    61,
+    39,
+    46,
+    52,
+    59
+  ],
+  "torch": "2.16.0+cpu",
+  "threads": 12,
+  "machine": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",
+  "results": [
+    {
+      "mode": "engine slots=1",
+      "wall_s": 58.97,
+      "tokens": 1024,
+      "throughput_tok_s": 17.4,
+      "ttft_mean_s": 27.22,
+      "ttft_p95_s": 50.23,
+      "latency_mean_s": 30.72,
+      "latency_p95_s": 54.42,
+      "mean_decode_batch": 1.0,
+      "prefill_s": 2.89,
+      "decode_s": 55.98
+    },
+    {
+      "mode": "engine slots=4",
+      "wall_s": 22.29,
+      "tokens": 1024,
+      "throughput_tok_s": 45.9,
+      "ttft_mean_s": 9.19,
+      "ttft_p95_s": 17.82,
+      "latency_mean_s": 14.12,
+      "latency_p95_s": 22.29,
+      "mean_decode_batch": 4.0,
+      "prefill_s": 2.55,
+      "decode_s": 19.71
+    },
+    {
+      "mode": "engine slots=8",
+      "wall_s": 14.2,
+      "tokens": 1024,
+      "throughput_tok_s": 72.1,
+      "ttft_mean_s": 4.97,
+      "ttft_p95_s": 8.7,
+      "latency_mean_s": 10.84,
+      "latency_p95_s": 14.2,
+      "mean_decode_batch": 8.0,
+      "prefill_s": 2.47,
+      "decode_s": 11.7
+    },
+    {
+      "mode": "engine slots=16",
+      "wall_s": 9.59,
+      "tokens": 1024,
+      "throughput_tok_s": 106.7,
+      "ttft_mean_s": 2.03,
+      "ttft_p95_s": 2.03,
+      "latency_mean_s": 9.59,
+      "latency_p95_s": 9.59,
+      "mean_decode_batch": 16.0,
+      "prefill_s": 2.03,
+      "decode_s": 7.53
+    }
+  ]
+}
