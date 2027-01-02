@@ -101,7 +101,7 @@ class Attention(nn.Module):
         x: torch.Tensor,  # [B, T, C]
         cos: torch.Tensor,
         sin: torch.Tensor,
-        mask: torch.Tensor,  # [B, 1, 1, T, L], True where attention is allowed
+        mask: torch.Tensor,  # [B, 1, 1, T, L], 0 where attention is allowed, -inf elsewhere
         cache_k: torch.Tensor,  # [slots, Hkv, ctx, D], this layer's view
         cache_v: torch.Tensor,
         slots: torch.Tensor,  # [B]
@@ -125,14 +125,19 @@ class Attention(nn.Module):
         keys = cache_k[slots, :, :attn_len]  # [B, Hkv, L, D]
         vals = cache_v[slots, :, :attn_len]
 
-        # Grouped-query attention: query heads are grouped per key/value head,
-        # so keys and values broadcast across the group instead of being copied.
+        # Grouped-query attention as two batched matrix products. The query heads
+        # that share a key/value head are stacked into one matrix, so that head's
+        # keys and values are read once for the whole group. Expanding them across
+        # the group for scaled_dot_product_attention measured 4 to 19 times slower
+        # on CPU (experiments/attn-routine).
         groups = hq // hkv
-        q = q.reshape(B, hkv, groups, T, d)
-        keys = keys[:, :, None].expand(B, hkv, groups, attn_len, d)
-        vals = vals[:, :, None].expand(B, hkv, groups, attn_len, d)
-        out = F.scaled_dot_product_attention(q, keys, vals, attn_mask=mask)
-        out = out.reshape(B, hq, T, d).transpose(1, 2).reshape(B, T, C)
+        q = q.reshape(B * hkv, groups * T, d)
+        keys = keys.reshape(B * hkv, attn_len, d)
+        vals = vals.reshape(B * hkv, attn_len, d)
+        scores = torch.bmm(q, keys.transpose(1, 2)).view(B, hkv, groups, T, attn_len)
+        scores.mul_(d**-0.5).add_(mask)
+        probs = torch.softmax(scores, dim=-1).view(B * hkv, groups * T, attn_len)
+        out = torch.bmm(probs, vals).view(B, hq, T, d).transpose(1, 2).reshape(B, T, C)
         return self.o_proj(out)
 
 
@@ -224,11 +229,15 @@ class Transformer(nn.Module):
         if attn_len > cache.max_ctx:
             raise ValueError(f"sequence length {attn_len} exceeds cache context {cache.max_ctx}")
 
-        cos = self.rope_cos[positions][:, None].to(self.lm_head.weight.dtype)
-        sin = self.rope_sin[positions][:, None].to(self.lm_head.weight.dtype)
-        # A token at position p sees cache positions 0..p of its own slot.
+        dtype = self.lm_head.weight.dtype
+        cos = self.rope_cos[positions][:, None].to(dtype)
+        sin = self.rope_sin[positions][:, None].to(dtype)
+        # A token at position p sees cache positions 0..p of its own slot. The mask is
+        # added to the attention scores: 0 where a key may be seen, -inf where it may not.
         key_pos = torch.arange(attn_len, device=tokens.device)
-        mask = (key_pos[None, None, :] <= positions[:, :, None])[:, None, None]
+        hidden = key_pos[None, None, :] > positions[:, :, None]  # [B, T, L]
+        mask = torch.zeros(hidden.shape, dtype=dtype, device=tokens.device)
+        mask = mask.masked_fill_(hidden, float("-inf"))[:, None, None]
 
         x = self.model.embed_tokens(tokens)
         for i, layer in enumerate(self.model.layers):
