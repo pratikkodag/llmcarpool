@@ -746,6 +746,12 @@ function updateDirty() {
 async function loadSettings() {
   try {
     const [cfg, targets] = await Promise.all([fetch("api/config").then(r => r.json()), fetch("api/targets").then(r => r.json())]);
+    for (const [id, value] of [["targetTtft", targets.ttft_s], ["targetSpeed", targets.tokens_per_s]]) {
+      const box = $(id), edited = box.dataset.was != null && box.value !== box.dataset.was;
+      if (!edited) box.value = value ?? "";
+      box.dataset.was = String(value ?? "");
+    }
+    if (Object.keys(pendingChanges()).length) return;  // keep unsaved slider changes as they are
     $("tunables").replaceChildren(...Object.entries(cfg).map(([name, spec]) => {
       const info = TUNABLES[name] || { title: name, unit: () => "", about: spec.description, low: "Lower", high: "Higher" };
       const f = el("div", "tunable");
@@ -773,8 +779,6 @@ async function loadSettings() {
       return f;
     }));
     updateDirty();
-    $("targetTtft").value = targets.ttft_s ?? "";
-    $("targetSpeed").value = targets.tokens_per_s ?? "";
   } catch (err) {
     $("configMsg").textContent = "Could not load the settings. Is the server running?";
   }
@@ -801,6 +805,7 @@ $("saveTargets").addEventListener("click", async () => {
     const res = await fetch("api/targets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ttft_s: read("targetTtft"), tokens_per_s: read("targetSpeed") }) });
     const body = await res.json();
     if (!res.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Enter numbers greater than zero, or leave a box empty.");
+    $("targetTtft").dataset.was = $("targetTtft").value; $("targetSpeed").dataset.was = $("targetSpeed").value;
     msg.textContent = body.ttft_s == null && body.tokens_per_s == null ? "Targets cleared." : "Targets saved.";
     refresh();
   } catch (err) { msg.textContent = "Not saved. " + err.message; }

@@ -323,6 +323,24 @@ def test_targets_mark_requests_met_or_missed(start_server, open_page):
     assert server.engine.metrics.targets == {"ttft_s": None, "tokens_per_s": None}
 
 
+def test_reloading_settings_keeps_what_was_typed(start_server, open_page):
+    """Coming back to the tab reloads the saved values; it must not wipe an unsaved edit."""
+    server = start_server(max_slots=3)
+    page = open_page(server.url, tab="settings")
+    page.wait_for_selector("#tunables .tunable")
+    page.fill("#targetSpeed", "25")
+    page.fill("#tunables input[type=number][data-for='max_active']", "2")
+    # Hold the reload back, so it lands after the tab is showing again.
+    page.route("**/api/targets", lambda route: (page.wait_for_timeout(400), route.continue_()))
+    page.click("#tabs button[data-tab='overview']")
+    page.click("#tabs button[data-tab='settings']")
+    page.wait_for_timeout(1200)
+    assert page.input_value("#targetSpeed") == "25"
+    assert page.locator("#tunables input[type=range][data-name='max_active']").input_value() == "2"
+    assert page.inner_text("#configCount") == "1 unsaved change"
+    assert server.engine.metrics.targets["tokens_per_s"] is None  # still unsaved
+
+
 # ---- Settings
 
 
