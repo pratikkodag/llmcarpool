@@ -59,11 +59,22 @@ Endpoints: `/v1/chat/completions`, `/v1/completions`, `/v1/models`, `/health`.
 
 ## Dashboard
 
-Open `http://127.0.0.1:8000/` while the server runs. It shows throughput, running and waiting requests, time to first token, time per token, what each cache slot is doing and the timings of recent requests, refreshed every second. The "Run load test" button sends synthetic requests so you can watch the engine under load.
+Open `http://127.0.0.1:8000/` while the server runs. It refreshes every second and has four tabs.
+
+| Tab | What it is for |
+|---|---|
+| Overview | Throughput, running and waiting requests, time to first token, speed per request, the share of requests meeting your latency targets, estimated compute, memory and processor use, where request time goes, and what each cache slot is doing |
+| Requests | Every recent request with its source and timings. Select one to see its timeline: waiting, reading the prompt, generating |
+| Playground | Send one prompt and watch the answer stream, with its timings |
+| Settings | Change engine settings while it runs, set latency targets, run a load test |
+
+A filter at the top separates real API traffic from load tests and playground prompts, and "Export data" downloads what is on screen as JSON.
 
 ![Dashboard](https://raw.githubusercontent.com/pratikkodag/llmcarpool/main/docs/dashboard.png)
 
-The same data is available as JSON from `GET /api/stats`.
+The compute figure is an estimate from the model's shape (two operations per weight per token, plus an attention term that grows with context), for comparing models and machines. It is not a measurement.
+
+The same data is available as JSON from `GET /api/stats`, which takes `window` (seconds) and `source` (`api`, `loadtest` or `dashboard`). Latency targets are read and set at `/api/targets`.
 
 ## Tuning while it runs
 
@@ -115,6 +126,7 @@ The server has no authentication. Keep it on `127.0.0.1` unless you put your own
 | `llmcarpool/sampler.py` | Greedy, temperature, top-k, top-p and seeded sampling, with different settings per request in one batch. |
 | `llmcarpool/server.py` | FastAPI server. The engine runs on its own thread and pushes outputs to each request's queue. |
 | `llmcarpool/metrics.py` | Per-second activity and per-request timings, kept in memory with a fixed bound. |
+| `llmcarpool/sysinfo.py` | Memory and processor use of the server process, with no extra dependency. |
 | `llmcarpool/static/dashboard.html` | The dashboard: one self-contained page, no external assets. |
 | `llmcarpool/mcp_server.py` | MCP tools over the HTTP API. |
 | `llmcarpool/loadgen.py` | The synthetic workload shared by the benchmark, the dashboard and the MCP load test. |
