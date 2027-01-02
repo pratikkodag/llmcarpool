@@ -1,15 +1,15 @@
 """Metrics, dashboard, runtime settings and the MCP tools."""
 
 import asyncio
+import time
 
 import pytest
+from conftest import MODEL_ID
 from fastapi.testclient import TestClient
 
 from llmcarpool.engine import Engine
 from llmcarpool.sampler import SamplingParams
 from llmcarpool.server import create_app
-
-from conftest import MODEL_ID
 
 
 def make(loaded, slots=3):
@@ -32,6 +32,11 @@ def test_load_test_and_stats_agree(loaded):
     with client:
         result = client.post("/api/loadtest", json={"requests": 5, "max_tokens": 6}).json()
         stats = client.get("/api/stats", params={"window": 60}).json()
+        # The per-second series leaves out the second still in progress, and a
+        # fast machine finishes this load test inside one second. Read it again
+        # once that second has closed.
+        time.sleep(1.2)
+        series = client.get("/api/stats", params={"window": 60}).json()["series"]
 
     assert result["tokens"] == 30 and result["requests"] == 5
     assert result["throughput_tok_s"] > 0
@@ -39,17 +44,21 @@ def test_load_test_and_stats_agree(loaded):
     assert stats["totals"]["requests"] == 5
     assert stats["totals"]["completion_tokens"] == 30
     assert stats["totals"]["by_finish_reason"] == {"length": 5}
-    assert stats["now"] == {"running": 0, "waiting": 0, "free_slots": 3,
-                            "context_tokens_used": 0, "context_tokens_total": 3 * 128}
+    assert stats["now"] == {
+        "running": 0,
+        "waiting": 0,
+        "free_slots": 3,
+        "context_tokens_used": 0,
+        "context_tokens_total": 3 * 128,
+    }
     assert len(stats["requests"]) == 5
     record = stats["requests"][0]
     assert 0 <= record["queue_s"] <= record["ttft_s"] <= record["total_s"]
     assert record["per_token_ms"] > 0
     assert stats["summary"]["ttft_p50_s"] <= stats["summary"]["ttft_p95_s"]
-    assert len(stats["series"]["t"]) == 60
-    # The newest second may still be open when the snapshot is taken.
-    assert 0 < sum(stats["series"]["tokens"]) <= 30
-    assert max(stats["series"]["running"]) == 3
+    assert len(series["t"]) == 60
+    assert sum(series["tokens"]) == 30
+    assert max(series["running"]) == 3
 
 
 def test_load_test_rejects_bad_input(loaded):
@@ -112,8 +121,15 @@ def test_mcp_tools_are_registered():
     from llmcarpool import mcp_server
 
     tools = {t.name: t for t in asyncio.run(mcp_server.mcp.list_tools())}
-    assert set(tools) == {"get_status", "get_metrics_history", "list_recent_requests",
-                          "run_load_test", "get_tunables", "set_tunables", "generate"}
+    assert set(tools) == {
+        "get_status",
+        "get_metrics_history",
+        "list_recent_requests",
+        "run_load_test",
+        "get_tunables",
+        "set_tunables",
+        "generate",
+    }
     assert all(t.description for t in tools.values())
 
 

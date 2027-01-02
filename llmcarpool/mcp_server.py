@@ -35,8 +35,7 @@ async def _call(method: str, path: str, timeout: float = 30.0, **kwargs: Any) ->
             response = await client.request(method, path, **kwargs)
     except httpx.ConnectError as exc:
         raise ToolError(
-            f"no llmcarpool server answered at {_base_url}; start one with "
-            "`llmcarpool <model>` or pass --url"
+            f"no llmcarpool server answered at {_base_url}; start one with `llmcarpool <model>` or pass --url"
         ) from exc
     except httpx.TimeoutException as exc:
         raise ToolError(f"llmcarpool at {_base_url} did not answer within {timeout:.0f} seconds") from exc
@@ -55,17 +54,21 @@ async def _call(method: str, path: str, timeout: float = 30.0, **kwargs: Any) ->
 @mcp.tool()
 async def get_status() -> dict:
     """Current state of the server: model and configuration, requests running and
-    waiting, what each busy slot is doing, throughput over the last 10 seconds,
-    latency percentiles over recent requests, and lifetime totals."""
+    waiting, memory and CPU use, what each busy slot is doing, throughput over
+    the last 10 seconds, latency percentiles over recent requests, the latency
+    targets and the share of requests meeting them, and lifetime totals."""
     stats = await _call("GET", "/api/stats", params={"window": 10})
-    return {key: stats[key] for key in ("server", "now", "slots", "summary", "totals", "uptime_s")}
+    keys = ("server", "now", "system", "slots", "summary", "targets", "totals", "uptime_s")
+    return {key: stats[key] for key in keys}
 
 
 @mcp.tool()
 async def get_metrics_history(window_seconds: int = 120) -> dict:
     """Per-second history for the last `window_seconds` (10 to 900): tokens
     generated, prompt tokens processed, mean engine step time in milliseconds,
-    and peak running and waiting requests. `t` holds Unix timestamps."""
+    peak running and waiting requests, estimated compute in GFLOPs, and the
+    server process's memory in MB and CPU use in percent. `t` holds Unix
+    timestamps."""
     stats = await _call("GET", "/api/stats", params={"window": window_seconds})
     return stats["series"]
 
@@ -86,7 +89,9 @@ async def run_load_test(requests: int = 16, max_tokens: int = 64) -> dict:
     second plus time-to-first-token and latency statistics. This occupies the
     server until it finishes, which can take minutes on CPU."""
     return await _call(
-        "POST", "/api/loadtest", timeout=1800.0,
+        "POST",
+        "/api/loadtest",
+        timeout=1800.0,
         json={"requests": requests, "max_tokens": max_tokens},
     )
 
@@ -111,8 +116,11 @@ async def set_tunables(
     Settings are not saved: a server restart returns to its launch values."""
     changes = {
         name: value
-        for name, value in (("max_active", max_active), ("max_prefill_tokens", max_prefill_tokens),
-                            ("threads", threads))
+        for name, value in (
+            ("max_active", max_active),
+            ("max_prefill_tokens", max_prefill_tokens),
+            ("threads", threads),
+        )
         if value is not None
     }
     if not changes:
@@ -125,7 +133,9 @@ async def generate(prompt: str, max_tokens: int = 64, temperature: float = 0.0) 
     """Send one chat message to the model and return its reply with token usage.
     Useful to check that the server answers sensibly."""
     body = await _call(
-        "POST", "/v1/chat/completions", timeout=600.0,
+        "POST",
+        "/v1/chat/completions",
+        timeout=600.0,
         json={
             "messages": [{"role": "user", "content": prompt}],
             "max_tokens": max_tokens,

@@ -1,0 +1,70 @@
+name: Tests
+
+# Runs the test suite on every pull request into staging or main, and on
+# every push to them. The final "tests" job is the one branch protection
+# requires, so a failing suite blocks the merge.
+on:
+  pull_request:
+    branches: [staging, main]
+  # After a merge the branch gets a run of its own, so a break that only
+  # appears in the merged result shows on the branch at once.
+  push:
+    branches: [staging, main]
+  # Dependencies are not pinned. A weekly run catches a new release of
+  # PyTorch or another library breaking the code when nothing here changed.
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      HF_HUB_DISABLE_SYMLINKS_WARNING: "1"
+      # The dashboard tests need a browser; here a missing one must fail, not skip.
+      LLMCARPOOL_REQUIRE_BROWSER: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+      # The tests download a small public model; keep it between runs.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/huggingface
+          key: hf-smollm2-135m-${{ runner.os }}
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install package
+        run: python -m pip install -e ".[dev,mcp]"
+      - name: Install a browser for the dashboard tests
+        run: python -m playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium
+      - name: Run tests with coverage
+        run: python -m pytest -q --durations=10 --cov=llmcarpool --cov-report=term-missing:skip-covered
+
+  tests:
+    name: tests
+    if: always()
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail unless every platform passed
+        run: |
+          if [ "${{ needs.test.result }}" != "success" ]; then
+            echo "test jobs finished with: ${{ needs.test.result }}"
+            exit 1
+          fi

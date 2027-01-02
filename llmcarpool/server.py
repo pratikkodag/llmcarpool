@@ -13,21 +13,27 @@ import json
 import time
 import uuid
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any, AsyncIterator, Literal
 
-from pathlib import Path
-
 import torch
-from fastapi import FastAPI, HTTPException, Request as HTTPRequest
+from fastapi import FastAPI, HTTPException
+from fastapi import Request as HTTPRequest
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from llmcarpool._version import __version__
 from llmcarpool.engine import Engine, RequestOutput
 from llmcarpool.loadgen import build_prompts, summarize
+from llmcarpool.metrics import SOURCES
 from llmcarpool.sampler import SamplingParams
 
 DASHBOARD = Path(__file__).parent / "static" / "dashboard.html"
+
+
+class Targets(BaseModel):
+    ttft_s: float | None = None
+    tokens_per_s: float | None = None
 
 
 class LoadTestRequest(BaseModel):
@@ -89,12 +95,17 @@ def create_app(engine: Engine, tokenizer, model_name: str) -> FastAPI:
 
     app = FastAPI(title="llmcarpool", lifespan=lifespan)
 
-    async def outputs(prompt_ids: list[int], params: SamplingParams) -> AsyncIterator[RequestOutput]:
+    async def outputs(
+        prompt_ids: list[int], params: SamplingParams, source: str
+    ) -> AsyncIterator[RequestOutput]:
         loop = asyncio.get_running_loop()
         queue: asyncio.Queue[RequestOutput] = asyncio.Queue()
         try:
             req = engine.submit(
-                prompt_ids, params, lambda out: loop.call_soon_threadsafe(queue.put_nowait, out)
+                prompt_ids,
+                params,
+                lambda out: loop.call_soon_threadsafe(queue.put_nowait, out),
+                source=source,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -118,12 +129,18 @@ def create_app(engine: Engine, tokenizer, model_name: str) -> FastAPI:
             "total_tokens": out.prompt_tokens + out.completion_tokens,
         }
 
-    async def respond(prompt_ids: list[int], params: SamplingParams, stream: bool, chat: bool):
+    def source_of(http: HTTPRequest) -> str:
+        """The dashboard marks its own test prompts, so they can be told from real traffic."""
+        return "dashboard" if http.headers.get("x-llmcarpool-source") == "dashboard" else "api"
+
+    async def respond(
+        prompt_ids: list[int], params: SamplingParams, stream: bool, chat: bool, source: str = "api"
+    ):
         rid = ("chatcmpl-" if chat else "cmpl-") + uuid.uuid4().hex
         created = int(time.time())
         obj = "chat.completion" if chat else "text_completion"
         base = {"id": rid, "created": created, "model": model_name}
-        gen = outputs(prompt_ids, params)
+        gen = outputs(prompt_ids, params, source)
 
         if not stream:
             text, last = "", None
@@ -189,8 +206,14 @@ def create_app(engine: Engine, tokenizer, model_name: str) -> FastAPI:
         return HTMLResponse(DASHBOARD.read_text(encoding="utf-8"))
 
     @app.get("/api/stats")
-    async def stats(window: int = 120) -> dict[str, Any]:
-        """Everything the dashboard and the MCP tools show, in one snapshot."""
+    async def stats(window: int = 120, source: str | None = None) -> dict[str, Any]:
+        """Everything the dashboard and the MCP tools show, in one snapshot.
+
+        `source` narrows the requests, latency figures and token counts to
+        "api", "loadtest" or "dashboard".
+        """
+        if source is not None and source not in SOURCES:
+            raise HTTPException(status_code=400, detail=f"source must be one of {', '.join(SOURCES)}")
         weight = engine.model.lm_head.weight
         slots = engine.active_requests()
         return {
@@ -205,6 +228,11 @@ def create_app(engine: Engine, tokenizer, model_name: str) -> FastAPI:
                 "max_prefill_tokens": engine.max_prefill_tokens,
                 "max_ctx": engine.max_ctx,
                 "kv_cache_bytes": engine.cache.nbytes,
+                "parameters": sum(p.numel() for p in engine.model.parameters()),
+                # Estimated operations for one generated token with no context, and
+                # the extra for each token of context it looks back over.
+                "flops_per_token_base": engine.flops_for(1, 0, 1),
+                "flops_per_context_token": engine.flops_for(0, 1, 0),
             },
             "now": {
                 "running": len(slots),
@@ -214,7 +242,7 @@ def create_app(engine: Engine, tokenizer, model_name: str) -> FastAPI:
                 "context_tokens_total": engine.max_slots * engine.max_ctx,
             },
             "slots": slots,
-            **engine.metrics.snapshot(window=window),
+            **engine.metrics.snapshot(window=window, source=source),
         }
 
     @app.get("/api/config")
@@ -229,8 +257,23 @@ def create_app(engine: Engine, tokenizer, model_name: str) -> FastAPI:
             engine.configure(**changes)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        return {name: {**spec, "value": changes.get(name, spec["value"])}
-                for name, spec in engine.tunables().items()}
+        return {
+            name: {**spec, "value": changes.get(name, spec["value"])}
+            for name, spec in engine.tunables().items()
+        }
+
+    @app.get("/api/targets")
+    async def get_targets() -> dict[str, float | None]:
+        """The latency targets a request must meet to count as good service."""
+        return dict(engine.metrics.targets)
+
+    @app.post("/api/targets")
+    async def set_targets(body: Targets) -> dict[str, float | None]:
+        """Set targets, e.g. {"ttft_s": 2, "tokens_per_s": 10}. Use null for no target."""
+        try:
+            return engine.metrics.set_targets(body.ttft_s, body.tokens_per_s)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     load_lock = asyncio.Lock()
 
@@ -253,7 +296,7 @@ def create_app(engine: Engine, tokenizer, model_name: str) -> FastAPI:
                         if out.finished:
                             loop.call_soon_threadsafe(done.set_result, None)
 
-                    pending.append((engine.submit(ids, params, emit), done))
+                    pending.append((engine.submit(ids, params, emit, source="loadtest"), done))
             except ValueError as exc:
                 for req, _ in pending:
                     req.cancel()
@@ -266,19 +309,26 @@ def create_app(engine: Engine, tokenizer, model_name: str) -> FastAPI:
             wall = time.perf_counter() - start
             reqs = [req for req, _ in pending]
             result = summarize(
-                "loadtest", wall,
+                "loadtest",
+                wall,
                 [r.first_token_time - start for r in reqs],
                 [r.finish_time - start for r in reqs],
                 sum(len(r.output_ids) for r in reqs),
             )
             del result["mode"]
-            return {"requests": body.requests, "max_tokens": body.max_tokens,
-                    "max_slots": engine.max_slots, **result}
+            return {
+                "requests": body.requests,
+                "max_tokens": body.max_tokens,
+                "max_slots": engine.max_slots,
+                **result,
+            }
 
     @app.post("/v1/completions")
     async def completions(body: CompletionRequest, http: HTTPRequest):
         prompt_ids = await asyncio.to_thread(lambda: tokenizer(body.prompt).input_ids)
-        return await respond(prompt_ids, body.to_params(engine.max_ctx), body.stream, chat=False)
+        return await respond(
+            prompt_ids, body.to_params(engine.max_ctx), body.stream, chat=False, source=source_of(http)
+        )
 
     @app.post("/v1/chat/completions")
     async def chat_completions(body: ChatRequest, http: HTTPRequest):
@@ -292,13 +342,17 @@ def create_app(engine: Engine, tokenizer, model_name: str) -> FastAPI:
             prompt_ids = await asyncio.to_thread(render)
         except Exception as exc:  # a template can reject a message sequence
             raise HTTPException(status_code=400, detail=f"could not render chat prompt: {exc}") from exc
-        return await respond(prompt_ids, body.to_params(engine.max_ctx), body.stream, chat=True)
+        return await respond(
+            prompt_ids, body.to_params(engine.max_ctx), body.stream, chat=True, source=source_of(http)
+        )
 
     return app
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(prog="llmcarpool", description="Serve a model over an OpenAI-compatible API.")
+    parser = argparse.ArgumentParser(
+        prog="llmcarpool", description="Serve a model over an OpenAI-compatible API."
+    )
     parser.add_argument("model", help="Hugging Face repo id or local directory")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
@@ -319,8 +373,10 @@ def main() -> None:
     model, model_dir = load_model(args.model, device=args.device, dtype=getattr(torch, args.dtype))
     tokenizer = AutoTokenizer.from_pretrained(model_dir)
     engine = Engine(model, tokenizer, max_slots=args.max_slots, max_ctx=args.max_ctx)
-    print(f"llmcarpool: {args.model} on {args.device}, {args.max_slots} slots x {args.max_ctx} tokens, "
-          f"KV cache {engine.cache.nbytes / 2**20:.0f} MiB")
+    print(
+        f"llmcarpool: {args.model} on {args.device}, {args.max_slots} slots x {args.max_ctx} tokens, "
+        f"KV cache {engine.cache.nbytes / 2**20:.0f} MiB"
+    )
     print(f"llmcarpool: dashboard at http://{args.host}:{args.port}/")
     uvicorn.run(create_app(engine, tokenizer, args.model), host=args.host, port=args.port)
 

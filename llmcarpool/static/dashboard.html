@@ -4,102 +4,148 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>llmcarpool</title>
+<link rel="icon" href="data:,">
 <style>
   :root {
     color-scheme: light;
-    --page: #f9f9f9; --surface: #ffffff;
+    --page: #f9f9f9; --surface: #ffffff; --raised: #f3f4f6;
     --text: #191919; --text-2: #666666;
     --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
-    --series-1: #257de0; --series-2: #f47230;
-    --track: #cce3fd;
-    --good: #0aac23; --critical: #dc3c3d;
-    --hover: rgba(11,11,11,0.05);
+    --series-1: #257de0; --series-2: #f47230; --series-3: #00b894;
+    --track: #cce3fd; --muted-mark: #b5b5b5;
+    --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d;
+    --hover: rgba(11,11,11,0.05); --accent: #257de0; --on-accent: #ffffff;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       color-scheme: dark;
-      --page: #0b0b0b; --surface: #191919;
+      --page: #0b0b0b; --surface: #191919; --raised: #222222;
       --text: #efefef; --text-2: #9c9c9c;
       --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
-      --series-1: #338ced; --series-2: #e76624;
-      --track: #0e3d7e;
-      --hover: rgba(255,255,255,0.07);
+      --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+      --track: #0e3d7e; --muted-mark: #5c5c5c;
+      --hover: rgba(255,255,255,0.07); --accent: #338ced;
     }
   }
   * { box-sizing: border-box; }
-  body {
-    margin: 0; background: var(--page); color: var(--text);
-    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
-  }
-  main { max-width: 1240px; margin: 0 auto; padding: 20px 16px 48px; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1320px; margin: 0 auto; padding: 18px 16px 56px; }
   h1 { font-size: 18px; margin: 0; font-weight: 600; }
   h2 { font-size: 14px; margin: 0; font-weight: 600; }
+  h3 { font-size: 13px; margin: 0 0 6px; font-weight: 600; }
+  p { margin: 0; }
   .sub { color: var(--text-2); font-size: 12px; }
-  header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
+
+  header { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
   header .model { color: var(--text-2); overflow-wrap: anywhere; }
   .status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
-  .status svg { width: 14px; height: 14px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
-  .chip { border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; font-size: 12px; color: var(--text-2); background: var(--surface); }
-  .chip b { color: var(--text); font-weight: 600; }
+  .status svg, .mark svg { width: 14px; height: 14px; flex: none; }
 
-  .controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin: 18px 0 14px; }
-  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface); }
-  .seg button { border: 0; background: none; color: var(--text-2); padding: 6px 12px; font: inherit; cursor: pointer; }
+  .tabs { display: flex; gap: 2px; margin: 14px 0 0; border-bottom: 1px solid var(--border); overflow-x: auto; }
+  .tabs button { border: 0; background: none; padding: 9px 14px; color: var(--text-2); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+  .tabs button:hover { color: var(--text); }
+  .tabs button[aria-selected="true"] { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
+
+  .filters { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 14px 0; }
+  .seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface); }
+  .seg button { border: 0; background: none; color: var(--text-2); padding: 6px 12px; cursor: pointer; white-space: nowrap; }
   .seg button:hover { background: var(--hover); }
   .seg button[aria-pressed="true"] { color: var(--text); font-weight: 600; background: var(--hover); }
-  .load { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-left: auto; }
-  .load label { color: var(--text-2); font-size: 12px; display: inline-flex; gap: 6px; align-items: center; }
-  input[type=number] { width: 68px; padding: 5px 6px; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
-  .btn { padding: 6px 12px; font: inherit; font-weight: 600; color: #ffffff; background: #257de0; border: 0; border-radius: 8px; cursor: pointer; }
+  .spacer { flex: 1; }
+  .btn { padding: 6px 12px; font-weight: 600; color: var(--on-accent); background: #257de0; border: 0; border-radius: 8px; cursor: pointer; }
+  .btn.quiet { color: var(--text); background: var(--surface); border: 1px solid var(--border); font-weight: 500; }
   .btn:disabled { opacity: 0.55; cursor: default; }
-  #loadResult { flex-basis: 100%; text-align: right; min-height: 18px; }
+  input[type=number], input[type=text], select, textarea { padding: 6px 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
+  input[type=number] { width: 84px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 
-  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; min-width: 0; }
   .tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
-  .tiles > * { min-width: 0; }
-  @media (max-width: 980px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .tile { display: flex; flex-direction: column; gap: 2px; }
   .tile .label { color: var(--text-2); font-size: 12px; }
-  .tile .value { font-size: 26px; font-weight: 600; line-height: 1.2; margin-top: 2px; }
-  .tile.hero .value { font-size: 48px; line-height: 1.05; }
-  .tile .unit { font-size: 14px; font-weight: 400; color: var(--text-2); margin-left: 4px; }
-  .tile.hero { grid-column: span 2; grid-row: span 2; display: flex; flex-direction: column; justify-content: center; }
+  .tile .value { font-size: 24px; font-weight: 600; line-height: 1.2; }
+  .tile .unit { font-size: 13px; font-weight: 400; color: var(--text-2); margin-left: 4px; }
+  .tile.hero { grid-column: span 2; grid-row: span 3; justify-content: center; }
+  .tile.hero .value { font-size: 52px; line-height: 1.05; }
+  .tile .spark { margin-top: auto; padding-top: 6px; }
+  .tile .spark svg { display: block; width: 100%; height: 28px; }
+  .tile.hero .spark svg { height: 72px; }
+  .meter { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; margin-top: 6px; }
+  .meter i { display: block; height: 100%; background: var(--series-1); border-radius: 3px; }
+  @media (max-width: 1100px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tile.hero { grid-column: 1 / -1; grid-row: auto; } }
+  @media (max-width: 620px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tiles > :last-child { grid-column: 1 / -1; } }
 
   .charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
   .charts .wide { grid-column: 1 / -1; }
-  @media (max-width: 980px) { .tile.hero { grid-row: auto; } }
-  @media (max-width: 760px) { .charts { grid-template-columns: minmax(0, 1fr); } .load { margin-left: 0; } #loadResult { text-align: left; } }
+  @media (max-width: 820px) { .charts { grid-template-columns: minmax(0, 1fr); } }
   figure { margin: 0; }
   figcaption { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; margin-bottom: 8px; }
-  .legend { display: flex; gap: 14px; margin-left: auto; font-size: 12px; color: var(--text-2); }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-left: auto; font-size: 12px; color: var(--text-2); }
   .key { display: inline-block; width: 14px; height: 2px; border-radius: 1px; vertical-align: middle; margin-right: 6px; }
+  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
   .plot { position: relative; }
-  .plot svg { display: block; width: 100%; outline: none; }
-  .plot svg:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; border-radius: 4px; }
+  .plot svg { display: block; width: 100%; }
   .tick { fill: var(--text-2); font-size: 11px; font-variant-numeric: tabular-nums; }
-  .tip { position: absolute; top: 4px; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.12); white-space: nowrap; display: none; }
+  .tip { position: absolute; top: 4px; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.14); white-space: nowrap; display: none; z-index: 2; }
   .tip .when { color: var(--text-2); margin-bottom: 2px; }
   .tip .row b { font-weight: 600; margin-right: 6px; }
   .tip .row span { color: var(--text-2); }
   details { margin-top: 8px; }
   summary { cursor: pointer; color: var(--text-2); font-size: 12px; }
   .scroll { max-height: 220px; overflow: auto; margin-top: 6px; }
+  .bar rect.hit { fill: transparent; }
+  .seg-bar { display: flex; gap: 2px; height: 28px; margin-top: 4px; }
+  .seg-bar div { border-radius: 4px; min-width: 2px; padding: 5px 8px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 
-  section { margin-top: 12px; }
-  .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
-  .slot { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; min-height: 64px; }
+  section.block { margin-top: 12px; }
+  .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; margin-top: 10px; }
+  .slot { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; min-height: 66px; }
   .slot.idle { color: var(--text-2); }
   .slot .name { font-size: 12px; color: var(--text-2); display: flex; justify-content: space-between; gap: 8px; }
   .slot .req { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .meter { height: 6px; border-radius: 3px; background: var(--track); margin-top: 6px; overflow: hidden; }
-  .meter i { display: block; height: 100%; background: var(--series-1); border-radius: 3px; }
+  .tag { display: inline-block; border: 1px solid var(--border); border-radius: 999px; padding: 0 8px; font-size: 11px; font-weight: 400; color: var(--text-2); }
 
-  .tablewrap { overflow-x: auto; margin-top: 8px; }
+  .tablewrap { overflow-x: auto; margin-top: 10px; }
   table { border-collapse: collapse; width: 100%; font-size: 13px; }
-  th, td { text-align: right; padding: 6px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  th { color: var(--text-2); font-weight: 500; font-size: 12px; position: sticky; top: 0; background: var(--surface); }
-  th:first-child, td:first-child { text-align: left; }
+  th, td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  th { color: var(--text-2); font-weight: 500; font-size: 12px; }
+  th:first-child, td:first-child, th.l, td.l { text-align: left; }
+  tbody tr[tabindex] { cursor: pointer; }
+  tbody tr[tabindex]:hover, tbody tr[aria-selected="true"] { background: var(--hover); }
+  .mark { display: inline-flex; align-items: center; gap: 5px; }
   .empty { color: var(--text-2); padding: 18px 0 6px; }
+  .timeline { display: flex; gap: 2px; height: 28px; margin: 10px 0 6px; }
+  .timeline div { border-radius: 4px; min-width: 3px; }
+  dl.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px 16px; margin: 12px 0 0; }
+  dl.facts > div { min-width: 0; }
+  dl.facts dt { color: var(--text-2); font-size: 12px; }
+  dl.facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 820px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+  .tunable { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-top: 12px; border-left: 3px solid transparent; }
+  .tunable.changed { border-left-color: var(--accent); background: var(--hover); }
+  .tunable-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; justify-content: space-between; }
+  .tunable-head label { font-weight: 600; }
+  .tunable .now b { font-size: 20px; font-weight: 600; }
+  .tunable .now span { color: var(--text-2); font-size: 12px; }
+  .tunable .row { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+  .tunable input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent); }
+  .tunable .step { width: 32px; padding: 4px 0; font-size: 16px; line-height: 1.2; }
+  .tunable .ends { display: flex; justify-content: space-between; gap: 12px; margin-top: 4px; font-size: 11px; color: var(--text-2); }
+  .tunable .ends span:last-child { text-align: right; }
+  .tunable-foot { display: flex; gap: 10px; align-items: center; margin-top: 8px; font-size: 12px; color: var(--text-2); min-height: 20px; }
+  .link { border: 0; background: none; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; font-size: 12px; }
+  .field { display: grid; gap: 4px; margin-top: 14px; }
+  .field label { font-weight: 600; }
+  .field .row { display: flex; gap: 10px; align-items: center; }
+  .field input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent); }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 16px; }
+  textarea { width: 100%; min-height: 110px; resize: vertical; }
+  pre.out { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--raised); border-radius: 8px; padding: 12px; min-height: 110px; margin: 10px 0 0; font: 13px/1.5 ui-monospace, Consolas, monospace; }
+  #tab-playground, #tab-settings { margin-top: 14px; }
   .stale .card { opacity: 0.55; }
 </style>
 </head>
@@ -109,41 +155,125 @@
     <h1>llmcarpool</h1>
     <span class="model" id="model"></span>
     <span class="status" id="status" role="status"></span>
-    <div class="chips" id="chips"></div>
   </header>
 
-  <div class="controls">
+  <div class="tabs" id="tabs" role="tablist" aria-label="Sections">
+    <button type="button" role="tab" data-tab="overview" aria-selected="true">Overview</button>
+    <button type="button" role="tab" data-tab="requests" aria-selected="false">Requests</button>
+    <button type="button" role="tab" data-tab="playground" aria-selected="false">Playground</button>
+    <button type="button" role="tab" data-tab="settings" aria-selected="false">Settings</button>
+  </div>
+
+  <div class="filters" id="filters">
     <div class="seg" role="group" aria-label="Time range" id="range">
-      <button type="button" data-w="60">Last minute</button>
+      <button type="button" data-w="60" aria-pressed="false">Last minute</button>
       <button type="button" data-w="300" aria-pressed="true">Last 5 minutes</button>
-      <button type="button" data-w="900">Last 15 minutes</button>
+      <button type="button" data-w="900" aria-pressed="false">Last 15 minutes</button>
     </div>
-    <form class="load" id="loadForm">
-      <label>Requests <input type="number" id="loadN" min="1" max="256" value="16"></label>
-      <label>Tokens each <input type="number" id="loadT" min="1" max="512" value="64"></label>
-      <button class="btn" id="loadBtn" type="submit">Run load test</button>
-      <div class="sub" id="loadResult" role="status"></div>
-    </form>
+    <div class="seg" role="group" aria-label="Request source" id="source">
+      <button type="button" data-s="" aria-pressed="true">All requests</button>
+      <button type="button" data-s="api" aria-pressed="false">API</button>
+      <button type="button" data-s="loadtest" aria-pressed="false">Load tests</button>
+      <button type="button" data-s="dashboard" aria-pressed="false">Playground</button>
+    </div>
+    <span class="spacer"></span>
+    <button type="button" class="btn quiet" id="export">Export data</button>
   </div>
 
-  <div class="tiles" id="tiles"></div>
-
-  <div class="charts">
-    <figure class="card wide" id="chartTokens"></figure>
-    <figure class="card" id="chartQueue"></figure>
-    <figure class="card" id="chartStep"></figure>
+  <div id="tab-overview">
+    <div class="tiles" id="tiles"></div>
+    <div class="charts">
+      <figure class="card wide" id="chartTokens"></figure>
+      <figure class="card" id="chartQueue"></figure>
+      <figure class="card" id="chartStep"></figure>
+      <figure class="card" id="breakdown"></figure>
+      <figure class="card" id="chartTtft"></figure>
+      <figure class="card" id="chartMem"></figure>
+      <figure class="card" id="chartCpu"></figure>
+    </div>
+    <section class="card block">
+      <h2>Slots</h2>
+      <div class="sub" id="slotsSub"></div>
+      <div class="slots" id="slots"></div>
+    </section>
   </div>
 
-  <section class="card">
-    <h2>Slots</h2>
-    <div class="sub" id="slotsSub"></div>
-    <div class="slots" id="slots"></div>
-  </section>
+  <div id="tab-requests" hidden>
+    <section class="card">
+      <div class="filters" style="margin:0">
+        <h2>Finished requests</h2>
+        <span class="spacer"></span>
+        <label class="sub">Ended by
+          <select id="reqFilterReason">
+            <option value="">Any</option><option value="stop">Model stopped</option>
+            <option value="length">Token limit</option><option value="cancelled">Cancelled</option>
+          </select></label>
+        <label class="sub"><input type="checkbox" id="reqFilterMissed"> Missed targets only</label>
+        <input type="text" id="reqSearch" placeholder="Search by request id" aria-label="Search by request id">
+      </div>
+      <div class="sub" id="reqCount"></div>
+      <div id="requests"></div>
+    </section>
+    <section class="card block" id="detail" hidden></section>
+  </div>
 
-  <section class="card">
-    <h2>Recent requests</h2>
-    <div id="requests"></div>
-  </section>
+  <div id="tab-playground" hidden>
+    <section class="card">
+      <h2>Send a test prompt</h2>
+      <p class="sub">One prompt, one answer, for checking that the model responds sensibly. It goes through the same API as any client and appears under "Playground" in the request source filter.</p>
+      <div class="field"><label for="pgPrompt">Prompt</label>
+        <textarea id="pgPrompt" placeholder="Ask the model something">Name three colours.</textarea></div>
+      <div class="actions">
+        <label class="sub">Max tokens <input type="number" id="pgMax" min="1" max="2048" value="64"></label>
+        <label class="sub">Temperature <input type="number" id="pgTemp" min="0" max="2" step="0.1" value="0"></label>
+        <button type="button" class="btn" id="pgSend">Send</button>
+        <button type="button" class="btn quiet" id="pgStop" hidden>Stop</button>
+      </div>
+      <h3 style="margin-top:16px">Answer</h3>
+      <pre class="out" id="pgOut" aria-live="polite"></pre>
+      <div class="sub" id="pgStats" role="status"></div>
+    </section>
+  </div>
+
+  <div id="tab-settings" hidden>
+    <div class="grid2">
+      <section class="card">
+        <h2>Engine settings</h2>
+        <p class="sub">Move a slider, then apply. Changes take effect at the next engine step, for every client, and last until the server restarts.</p>
+        <div id="tunables"></div>
+        <div class="actions">
+          <button type="button" class="btn" id="applyConfig" disabled>Apply settings</button>
+          <button type="button" class="btn quiet" id="discardConfig" hidden>Discard</button>
+          <span class="sub" id="configCount"></span>
+        </div>
+        <div class="sub" id="configMsg" role="status" style="margin-top:8px"></div>
+      </section>
+      <section class="card">
+        <h2>Latency targets</h2>
+        <p class="sub">A request counts as good service when it meets every target set here. Leave a box empty for no target. The Overview then shows the share of requests that met them.</p>
+        <div class="field"><label for="targetTtft">First token within</label>
+          <div class="row"><input type="number" id="targetTtft" min="0" step="0.1" placeholder="none"><span class="sub">seconds</span></div></div>
+        <div class="field"><label for="targetSpeed">Generation at least</label>
+          <div class="row"><input type="number" id="targetSpeed" min="0" step="1" placeholder="none"><span class="sub">tokens per second, per request</span></div></div>
+        <div class="actions"><button type="button" class="btn" id="saveTargets">Save targets</button>
+          <span class="sub" id="targetsMsg" role="status"></span></div>
+      </section>
+      <section class="card">
+        <h2>Load test</h2>
+        <p class="sub">Sends synthetic requests at once. Each generates exactly the number of tokens given, so runs can be compared; that is why they end with "Token limit".</p>
+        <form class="actions" id="loadForm">
+          <label class="sub">Requests <input type="number" id="loadN" min="1" max="256" value="16"></label>
+          <label class="sub">Tokens each <input type="number" id="loadT" min="1" max="512" value="64"></label>
+          <button class="btn" id="loadBtn" type="submit">Run load test</button>
+        </form>
+        <div class="sub" id="loadResult" role="status" style="margin-top:10px"></div>
+      </section>
+      <section class="card">
+        <h2>Server</h2>
+        <dl class="facts" id="facts"></dl>
+      </section>
+    </div>
+  </div>
 </main>
 
 <script>
@@ -158,14 +288,28 @@ const num = (v, d = 0) => v == null ? "–" : v.toLocaleString(undefined, { mini
 const secs = v => v == null ? "–" : v < 10 ? num(v, 2) + " s" : num(v, 1) + " s";
 const ms = v => v == null ? "–" : num(v, v < 100 ? 1 : 0) + " ms";
 const clock = t => new Date(t * 1000).toLocaleTimeString([], { hour12: false });
-const compact = v => v >= 1e6 ? num(v / 1e6, 1) + "M" : v >= 1e4 ? num(v / 1e3, 1) + "K" : num(v);
+const compact = v => v == null ? "–" : v >= 1e9 ? num(v / 1e9, 1) + "B" : v >= 1e6 ? num(v / 1e6, 1) + "M" : v >= 1e4 ? num(v / 1e3, 1) + "K" : num(v);
+const pct = v => v == null ? "–" : num(v * 100, v === 1 || v === 0 ? 0 : 1) + "%";
 function duration(s) {
   if (s < 60) return s + " s";
   if (s < 3600) return Math.floor(s / 60) + " min";
   return Math.floor(s / 3600) + " h " + Math.floor(s % 3600 / 60) + " min";
 }
+const SOURCE_NAMES = { api: "API", loadtest: "Load test", dashboard: "Playground" };
+const REASONS = { stop: "Model stopped", length: "Token limit", cancelled: "Cancelled" };
 
-// ---------- line chart ----------
+function statusMark(ok, label) {
+  const span = el("span", "mark");
+  const icon = svg("svg", { viewBox: "0 0 16 16", "aria-hidden": "true" });
+  icon.append(svg("circle", { cx: 8, cy: 8, r: 7, fill: css(ok ? "--good" : "--critical") }));
+  icon.append(ok
+    ? svg("path", { d: "M4.5 8.2l2.3 2.3 4.7-4.9", fill: "none", stroke: "#ffffff", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round" })
+    : svg("path", { d: "M5.2 5.2l5.6 5.6M10.8 5.2l-5.6 5.6", fill: "none", stroke: "#ffffff", "stroke-width": 1.8, "stroke-linecap": "round" }));
+  span.append(icon, document.createTextNode(label));
+  return span;
+}
+
+// ---------- charts ----------
 function niceStep(raw, integer) {
   if (raw <= 0) return 1;
   const p = Math.pow(10, Math.floor(Math.log10(raw)));
@@ -175,11 +319,10 @@ function niceStep(raw, integer) {
 }
 
 const charts = {};
-function lineChart(id, cfg) {
-  // cfg: {title, subtitle, t, series: [{name, values, color}], fmt, integer, area}
-  const host = $(id);
+function frame(id) {
   let st = charts[id];
   if (!st) {
+    const host = $(id);
     st = charts[id] = { hoverT: null };
     const cap = el("figcaption");
     st.title = el("h2"); st.subtitle = el("span", "sub"); st.legend = el("div", "legend");
@@ -193,28 +336,51 @@ function lineChart(id, cfg) {
     st.details.addEventListener("toggle", () => st.render && st.render());
     host.append(cap, st.plot, st.details);
   }
-  st.render = () => draw(st, cfg);
-  st.render();
+  return st;
+}
+function fillTable(st, head, rows) {
+  if (!st.details.open) return;
+  const table = el("table"), tr = el("tr");
+  head.forEach(h => tr.append(el("th", null, h)));
+  table.append(tr);
+  for (const r of rows) { const row = el("tr"); r.forEach(c => row.append(el("td", null, c))); table.append(row); }
+  const keep = st.tableBox.scrollTop;
+  st.tableBox.replaceChildren(table);
+  st.tableBox.scrollTop = keep;
+}
+function setLegend(st, items, shape) {
+  st.legend.replaceChildren(...items.map(s => {
+    const item = el("span");
+    const key = el("i", shape); key.style.background = `var(${s.color})`;
+    item.append(key, document.createTextNode(s.name));
+    return item;
+  }));
+}
+function placeTip(st, fraction) {
+  st.tip.style.display = "block";
+  const px = fraction * st.plot.clientWidth;
+  const flip = px > st.plot.clientWidth * 0.6;
+  st.tip.style.left = flip ? "" : px + 12 + "px";
+  st.tip.style.right = flip ? st.plot.clientWidth - px + 12 + "px" : "";
 }
 
-function draw(st, cfg) {
+function lineChart(id, cfg) {
+  const st = frame(id);
+  st.render = () => drawLine(st, cfg);
+  st.render();
+}
+function drawLine(st, cfg) {
   const { t, series } = cfg;
   st.title.textContent = cfg.title;
   st.subtitle.textContent = cfg.subtitle;
-  st.legend.replaceChildren();
-  if (series.length > 1) for (const s of series) {
-    const item = el("span");
-    const key = el("i", "key"); key.style.background = `var(${s.color})`;
-    item.append(key, document.createTextNode(s.name));
-    st.legend.append(item);
-  }
+  setLegend(st, series.length > 1 ? series : [], "key");
 
-  const W = Math.max(280, st.plot.clientWidth), H = 190;
-  const m = { l: 44, r: 14, t: 10, b: 24 };
+  const W = Math.max(280, st.plot.clientWidth), H = cfg.height || 190;
+  const m = { l: 46, r: 14, t: 10, b: 24 };
   const pw = W - m.l - m.r, ph = H - m.t - m.b;
   const peak = Math.max(0, ...series.flatMap(s => s.values.filter(v => v != null)));
-  const step = niceStep(peak / 4, cfg.integer);
-  const top = Math.max(step, Math.ceil(peak / step) * step);
+  const step = niceStep((cfg.max || peak) / 4, cfg.integer);
+  const top = cfg.max || Math.max(step, Math.ceil(peak / step) * step);
   const n = t.length;
   const x = i => m.l + (n > 1 ? i / (n - 1) : 0) * pw;
   const y = v => m.t + ph - v / top * ph;
@@ -234,19 +400,18 @@ function draw(st, cfg) {
     label.textContent = clock(t[i]);
     root.append(label);
   }
-
   for (const s of series) {
     const color = css(s.color);
-    let d = "", areas = "", runStart = -1;
+    let d = "", areas = "", open = false;
     s.values.forEach((v, i) => {
-      if (v == null) { if (runStart >= 0) { areas += `L${x(i - 1)} ${y(0)}Z`; runStart = -1; } return; }
-      if (runStart < 0) { runStart = i; d += `M${x(i)} ${y(v)}`; areas += `M${x(i)} ${y(0)}L${x(i)} ${y(v)}`; }
+      if (v == null) { if (open) { areas += `L${x(i - 1)} ${y(0)}Z`; open = false; } return; }
+      if (!open) { open = true; d += `M${x(i)} ${y(v)}`; areas += `M${x(i)} ${y(0)}L${x(i)} ${y(v)}`; }
       else { d += `L${x(i)} ${y(v)}`; areas += `L${x(i)} ${y(v)}`; }
       // A lone point between gaps would draw nothing as a path, so give it a dot.
       if ((i === 0 || s.values[i - 1] == null) && (i === n - 1 || s.values[i + 1] == null))
         root.append(svg("circle", { cx: x(i), cy: y(v), r: 2, fill: color }));
     });
-    if (runStart >= 0) areas += `L${x(n - 1)} ${y(0)}Z`;
+    if (open) areas += `L${x(n - 1)} ${y(0)}Z`;
     if (cfg.area) root.append(svg("path", { d: areas, fill: color, opacity: 0.1 }));
     root.append(svg("path", { d, fill: "none", stroke: color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
   }
@@ -257,7 +422,6 @@ function draw(st, cfg) {
     const c = svg("circle", { r: 4, fill: css(s.color), stroke: css("--surface"), "stroke-width": 2, visibility: "hidden" });
     root.append(c); return c;
   });
-
   const show = i => {
     if (i == null || i < 0 || i >= n) { cross.setAttribute("visibility", "hidden"); dots.forEach(c => c.setAttribute("visibility", "hidden")); st.tip.style.display = "none"; return; }
     cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible");
@@ -271,11 +435,7 @@ function draw(st, cfg) {
       row.append(key, el("b", null, v == null ? "no data" : cfg.fmt(v)), el("span", null, s.name));
       st.tip.append(row);
     });
-    st.tip.style.display = "block";
-    const px = x(i) / W * st.plot.clientWidth;
-    const flip = px > st.plot.clientWidth * 0.6;
-    st.tip.style.left = flip ? "" : px + 12 + "px";
-    st.tip.style.right = flip ? st.plot.clientWidth - px + 12 + "px" : "";
+    placeTip(st, x(i) / W);
   };
   const indexOfT = () => st.hoverT == null ? null : t.indexOf(st.hoverT);
   root.addEventListener("pointermove", e => {
@@ -286,7 +446,8 @@ function draw(st, cfg) {
   });
   root.addEventListener("pointerleave", () => { st.hoverT = null; show(null); });
   root.addEventListener("keydown", e => {
-    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") { if (e.key === "Escape") { st.hoverT = null; show(null); } return; }
+    if (e.key === "Escape") { st.hoverT = null; show(null); return; }
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
     const cur = indexOfT();
     const i = Math.max(0, Math.min(n - 1, (cur == null || cur < 0 ? n - 1 : cur) + (e.key === "ArrowLeft" ? -1 : 1)));
@@ -298,72 +459,171 @@ function draw(st, cfg) {
   st.plot.replaceChildren(root, st.tip);
   if (focused) root.focus({ preventScroll: true });
   show(indexOfT());
-
-  if (st.details.open) {
-    const table = el("table"), head = el("tr");
-    head.append(el("th", null, "Time"), ...series.map(s => el("th", null, s.name)));
-    table.append(head);
-    for (let i = n - 1; i >= 0; i--) {
-      const row = el("tr");
-      row.append(el("td", null, clock(t[i])), ...series.map(s => el("td", null, s.values[i] == null ? "–" : cfg.fmt(s.values[i]))));
-      table.append(row);
-    }
-    const keep = st.tableBox.scrollTop;
-    st.tableBox.replaceChildren(table);
-    st.tableBox.scrollTop = keep;
-  }
+  fillTable(st, ["Time", ...series.map(s => s.name)],
+    t.map((_, i) => [clock(t[n - 1 - i]), ...series.map(s => s.values[n - 1 - i] == null ? "–" : cfg.fmt(s.values[n - 1 - i]))]));
 }
 
-// ---------- page sections ----------
-function tile(label, value, unit, sub, hero) {
-  const t = el("div", "card tile" + (hero ? " hero" : ""));
+// How one measure is spread across requests: thin bars from one baseline, each bar its own hover target.
+function histogram(id, cfg) {
+  const st = frame(id);
+  st.render = () => {
+    st.title.textContent = cfg.title;
+    st.subtitle.textContent = cfg.subtitle;
+    st.legend.replaceChildren();
+    const values = cfg.values;
+    if (!values.length) { st.plot.replaceChildren(el("div", "empty", cfg.empty)); fillTable(st, ["Range", "Requests"], []); return; }
+    const top = Math.max(...values, 1e-6);
+    const width = niceStep(top / 10);
+    const edges = Math.max(1, Math.min(20, Math.ceil((top + 1e-9) / width)));
+    const counts = Array(edges).fill(0);
+    values.forEach(v => counts[Math.min(edges - 1, Math.floor(v / width))]++);
+    const W = Math.max(280, st.plot.clientWidth), H = 200, m = { l: 40, r: 12, t: 22, b: 24 };
+    const pw = W - m.l - m.r, ph = H - m.t - m.b;
+    const peak = Math.max(...counts), stepY = niceStep(peak / 4, true), topY = Math.max(stepY, Math.ceil(peak / stepY) * stepY);
+    const y = v => m.t + ph - v / topY * ph;
+    const band = pw / edges, bar = Math.max(2, Math.min(24, band - 2));
+    const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "group", "aria-label": `${cfg.title}. ${cfg.subtitle}.` });
+    for (let v = 0; v <= topY; v += stepY) {
+      root.append(svg("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: css(v === 0 ? "--axis" : "--grid"), "stroke-width": 1 }));
+      const label = svg("text", { x: m.l - 8, y: y(v) + 4, "text-anchor": "end", class: "tick" }); label.textContent = num(v); root.append(label);
+    }
+    const rows = [], every = Math.ceil(edges / 6);
+    counts.forEach((c, i) => {
+      const range = `${cfg.fmt(i * width)} to ${cfg.fmt((i + 1) * width)}`;
+      rows.push([range, num(c)]);
+      const cx = m.l + band * i + band / 2, h = c ? Math.max(2, ph * c / topY) : 0;
+      const g = svg("g", { class: "bar", role: "img", "aria-label": `${range}: ${c} request${c === 1 ? "" : "s"}` });
+      if (c) {
+        g.setAttribute("tabindex", 0);
+        // Rounded at the data end, square at the baseline.
+        const x0 = cx - bar / 2, y0 = y(0) - h, r = Math.min(4, h, bar / 2);
+        g.append(svg("path", { d: `M${x0} ${y(0)}V${y0 + r}q0 ${-r} ${r} ${-r}h${bar - 2 * r}q${r} 0 ${r} ${r}V${y(0)}Z`, fill: css("--series-1") }));
+      }
+      g.append(svg("rect", { class: "hit", x: m.l + band * i, y: m.t, width: band, height: ph }));
+      const on = () => { st.tip.replaceChildren(el("div", "when", range)); const row = el("div", "row"); row.append(el("b", null, num(c)), el("span", null, c === 1 ? "request" : "requests")); st.tip.append(row); placeTip(st, cx / W); g.style.opacity = 0.75; };
+      const off = () => { st.tip.style.display = "none"; g.style.opacity = 1; };
+      g.addEventListener("pointerenter", on); g.addEventListener("pointerleave", off);
+      g.addEventListener("focus", on); g.addEventListener("blur", off);
+      root.append(g);
+      if (i % every === 0) {
+        const label = svg("text", { x: m.l + band * i, y: H - 6, class: "tick", "text-anchor": i === 0 ? "start" : "middle" }); label.textContent = cfg.fmt(i * width); root.append(label);
+      }
+    });
+    if (cfg.reference != null && cfg.reference <= edges * width) {
+      // A target: dashed, in the text colour, named beside it.
+      const rx = m.l + pw * cfg.reference / (edges * width);
+      root.append(svg("line", { x1: rx, x2: rx, y1: m.t - 6, y2: m.t + ph, stroke: css("--text-2"), "stroke-width": 1.5, "stroke-dasharray": "6 4" }));
+      const right = rx > W - 110;
+      const label = svg("text", { x: rx + (right ? -6 : 6), y: 12, class: "tick", "text-anchor": right ? "end" : "start" }); label.textContent = cfg.referenceLabel; root.append(label);
+    }
+    st.plot.replaceChildren(root, st.tip);
+    fillTable(st, ["Range", "Requests"], rows);
+  };
+  st.render();
+}
+
+// One whole split into parts: where a request's time goes.
+function breakdown(summary) {
+  const st = frame("breakdown");
+  const parts = [
+    { name: "Waiting for a slot", value: summary.mean_queue_s, color: "--series-1" },
+    { name: "Reading the prompt", value: summary.mean_prefill_s, color: "--series-2" },
+    { name: "Generating", value: summary.mean_decode_s, color: "--series-3" },
+  ];
+  st.render = () => {
+    st.title.textContent = "Where request time goes";
+    st.subtitle.textContent = "Mean seconds per request, over recent requests";
+    setLegend(st, parts, "swatch");
+    const total = parts.reduce((a, p) => a + (p.value || 0), 0);
+    if (!total) { st.plot.replaceChildren(el("div", "empty", "No finished requests in this view yet.")); fillTable(st, ["Part", "Mean time", "Share"], []); return; }
+    const bar = el("div", "seg-bar");
+    bar.setAttribute("role", "img");
+    bar.setAttribute("aria-label", parts.map(p => `${p.name}: ${secs(p.value)}, ${pct((p.value || 0) / total)}`).join(". "));
+    const width = st.plot.clientWidth || 400;
+    for (const p of parts) {
+      if (!p.value) continue;
+      const share = p.value / total, block = el("div");
+      block.style.flex = `${share} 1 0`;
+      block.style.background = `var(${p.color})`;
+      block.style.color = "#ffffff";
+      block.title = `${p.name}: ${secs(p.value)} (${pct(share)})`;
+      // Print the amount only where the block is wide enough to hold it.
+      if (share * width > 64) block.textContent = secs(p.value); else block.style.padding = "0";
+      bar.append(block);
+    }
+    const note = el("div", "sub", `Total ${secs(total)} per request on average.`);
+    note.style.marginTop = "8px";
+    st.plot.replaceChildren(bar, note);
+    fillTable(st, ["Part", "Mean time", "Share"], parts.map(p => [p.name, secs(p.value), pct((p.value || 0) / total)]));
+  };
+  st.render();
+}
+
+// A tiny trend line for a tile: the shape in a quiet grey, the latest point in the accent.
+function sparkline(values) {
+  const pts = values.map((v, i) => [i, v]).filter(p => p[1] != null);
+  if (pts.length < 2) return null;
+  const W = 200, H = 40, max = Math.max(...pts.map(p => p[1]), 1e-9), n = values.length - 1;
+  const x = i => 3 + i / n * (W - 8), y = v => H - 4 - v / max * (H - 10);
+  const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", "aria-hidden": "true" });
+  s.append(svg("path", { d: pts.map((p, k) => (k ? "L" : "M") + x(p[0]) + " " + y(p[1])).join(""), fill: "none", stroke: css("--muted-mark"), "stroke-width": 1.5, "vector-effect": "non-scaling-stroke", "stroke-linejoin": "round" }));
+  const last = pts[pts.length - 1];
+  s.append(svg("path", { d: `M${x(last[0])} ${y(last[1])}h0.01`, stroke: css("--series-1"), "stroke-width": 7, "stroke-linecap": "round", "vector-effect": "non-scaling-stroke" }));
+  const wrap = el("div", "spark"); wrap.append(s); return wrap;
+}
+
+// ---------- Overview ----------
+function tile(label, value, unit, sub, opts = {}) {
+  const t = el("div", "card tile" + (opts.hero ? " hero" : ""));
   const v = el("div", "value", value);
   if (unit) v.append(el("span", "unit", unit));
   t.append(el("div", "label", label), v);
   if (sub) t.append(el("div", "sub", sub));
+  if (opts.meter != null) { const m = el("div", "meter"), f = el("i"); f.style.width = Math.max(0, Math.min(100, opts.meter * 100)) + "%"; m.append(f); t.append(m); }
+  if (opts.spark) { const s = sparkline(opts.spark); if (s) t.append(s); }
   return t;
 }
 
-function setStatus(ok, text) {
-  const s = $("status");
-  const icon = svg("svg", { viewBox: "0 0 16 16", "aria-hidden": "true" });
-  icon.append(svg("circle", { cx: 8, cy: 8, r: 7, fill: css(ok ? "--good" : "--critical") }));
-  icon.append(ok
-    ? svg("path", { d: "M4.5 8.2l2.3 2.3 4.7-4.9", fill: "none", stroke: "#ffffff", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round" })
-    : svg("path", { d: "M5.2 5.2l5.6 5.6M10.8 5.2l-5.6 5.6", fill: "none", stroke: "#ffffff", "stroke-width": 1.8, "stroke-linecap": "round" }));
-  s.replaceChildren(icon, document.createTextNode(text));
-}
-
-function render(d) {
-  const { server, now, summary, totals, series } = d;
-  $("model").textContent = server.model;
-  setStatus(true, "Running for " + duration(d.uptime_s));
-  const chips = [["Device", server.device], ["Precision", server.dtype], ["Threads", server.threads],
-    ["Slots", server.max_active === server.max_slots ? server.max_slots : server.max_active + " of " + server.max_slots + " enabled"],
-    ["Prefill budget", num(server.max_prefill_tokens) + " tokens"], ["Context", num(server.max_ctx) + " tokens"],
-    ["Cache", num(server.kv_cache_bytes / 1048576) + " MiB"], ["Version", server.version]];
-  $("chips").replaceChildren(...chips.map(([k, v]) => { const c = el("span", "chip", k + " "); c.append(el("b", null, String(v))); return c; }));
-
+function renderOverview(d) {
+  const { server, now, summary, totals, series, targets, system } = d;
   const n = summary.sample_requests;
-  const over = n ? `over the last ${num(n)} request${n === 1 ? "" : "s"}` : "no finished requests yet";
+  const avgCtx = now.running ? now.context_tokens_used / now.running : 0;
+  const flopsPerToken = server.flops_per_token_base + server.flops_per_context_token * avgCtx;
+  const hasTargets = targets.ttft_s != null || targets.tokens_per_s != null;
+  const attain = !hasTargets ? tile("Requests meeting targets", "–", null, "No targets set. Add them under Settings.")
+    : tile("Requests meeting targets", pct(summary.attainment), null,
+        summary.requests_judged ? `${num(summary.requests_meeting_targets)} of ${num(summary.requests_judged)} recent requests` : "No finished requests to judge yet",
+        { meter: summary.attainment || 0 });
+
   $("tiles").replaceChildren(
-    tile("Throughput, last 10 seconds", num(summary.tokens_per_s_10s, 1), "tokens/s", `Peak ${num(summary.tokens_per_s_peak)} in one second of this range`, true),
-    tile("Running", num(now.running), "of " + server.max_slots + " slots", num(now.context_tokens_used) + " of " + compact(now.context_tokens_total) + " cache tokens in use"),
-    tile("Waiting for a slot", num(now.waiting), null, "Median queue time " + secs(summary.queue_p50_s)),
+    tile("Throughput, last 10 seconds", num(summary.tokens_per_s_10s, 1), "tokens/s", `Peak ${num(summary.tokens_per_s_peak)} in one second of this range`, { hero: true, spark: series.tokens }),
+    tile("Running", num(now.running), "of " + server.max_active + " slots", num(now.context_tokens_used) + " of " + compact(now.context_tokens_total) + " cache tokens in use", { meter: now.running / server.max_active }),
+    tile("Waiting for a slot", num(now.waiting), null, "Median queue time " + secs(summary.queue_p50_s), { spark: series.waiting }),
     tile("Time to first token, median", secs(summary.ttft_p50_s), null, "95th percentile " + secs(summary.ttft_p95_s)),
-    tile("Time per token, median", ms(summary.per_token_p50_ms), null, "95th percentile " + ms(summary.per_token_p95_ms)),
-    tile("Requests finished", num(totals.requests), null, compact(totals.completion_tokens) + " tokens generated"),
-    tile("Request time, median", secs(summary.latency_p50_s), null, "95th percentile " + secs(summary.latency_p95_s) + ", " + over),
+    tile("Speed per request, median", num(summary.request_tokens_per_s_p50, 1), "tokens/s", "One token every " + ms(summary.per_token_p50_ms)),
+    attain,
+    tile("Compute, estimated", num(summary.gflops_per_s_10s, 1), "GFLOP/s", `About ${num(flopsPerToken / 1e9, 2)} GFLOP per token at the current context`, { spark: series.gflops }),
+    tile("Memory", num(system.memory_mb), "MB", "Held by the server process", { spark: series.memory_mb }),
+    tile("Processor", num(system.cpu_percent), "%", `Of all cores; the model uses ${server.threads} threads`, { spark: series.cpu_percent }),
+    tile("Requests finished", num(totals.requests), null, compact(totals.completion_tokens) + " tokens generated" + (n ? `; latency figures cover the last ${num(n)}` : "")),
   );
 
-  lineChart("chartTokens", { title: "Tokens generated", subtitle: "Tokens per second, all requests together", t: series.t, area: true,
+  const scope = state.source ? ", " + SOURCE_NAMES[state.source].toLowerCase() + " requests only" : ", all requests together";
+  lineChart("chartTokens", { title: "Tokens generated", subtitle: "Tokens per second" + scope, t: series.t, area: true,
     series: [{ name: "Tokens per second", values: series.tokens, color: "--series-1" }], fmt: v => num(v) + " tokens/s", integer: true });
   lineChart("chartQueue", { title: "Requests", subtitle: "Peak per second", t: series.t, integer: true,
     series: [{ name: "Running", values: series.running, color: "--series-1" }, { name: "Waiting", values: series.waiting, color: "--series-2" }], fmt: v => num(v) });
   lineChart("chartStep", { title: "Engine step time", subtitle: "Mean milliseconds per step; gaps are idle seconds", t: series.t, area: true,
     series: [{ name: "Step time", values: series.step_ms, color: "--series-1" }], fmt: v => ms(v) });
+  breakdown(summary);
+  const ttfts = d.requests.filter(r => r.finish_reason !== "cancelled" && r.ttft_s != null).map(r => r.ttft_s);
+  histogram("chartTtft", { title: "Time to first token", subtitle: `How the last ${num(ttfts.length)} requests were spread`, values: ttfts, fmt: v => num(v, v < 10 ? 2 : 1) + " s",
+    empty: "No finished requests in this view yet.", reference: targets.ttft_s, referenceLabel: targets.ttft_s != null ? "Target " + secs(targets.ttft_s) : "" });
+  lineChart("chartMem", { title: "Memory", subtitle: "Megabytes held by the server process", t: series.t, series: [{ name: "Memory", values: series.memory_mb, color: "--series-1" }], fmt: v => num(v) + " MB", integer: true, height: 170 });
+  lineChart("chartCpu", { title: "Processor", subtitle: "Percent of all cores used by the server process", t: series.t, max: 100, integer: true, area: true, series: [{ name: "Processor", values: series.cpu_percent, color: "--series-1" }], fmt: v => num(v, 1) + "%", height: 170 });
 
-  $("slotsSub").textContent = `${now.running} busy, ${now.free_slots} free. Each bar shows tokens generated against the request's limit.`;
+  const off = server.max_slots - server.max_active;
+  $("slotsSub").textContent = `${now.running} busy, ${Math.max(0, server.max_active - now.running)} free` + (off ? `, ${off} switched off by the parallel-requests setting` : "") + ". Each bar shows tokens generated against the request's limit.";
   const bySlot = new Map(d.slots.map(s => [s.slot, s]));
   $("slots").replaceChildren(...Array.from({ length: server.max_slots }, (_, i) => {
     const s = bySlot.get(i);
@@ -371,7 +631,8 @@ function render(d) {
     const name = el("div", "name"); name.append(el("span", null, "Slot " + i), el("span", null, s ? s.age_s + " s" : "idle"));
     box.append(name);
     if (s) {
-      box.append(el("div", "req", s.id));
+      const line = el("div", "req", s.id + " "); line.append(el("span", "tag", SOURCE_NAMES[s.source] || s.source));
+      box.append(line);
       const limit = Math.min(s.max_tokens, server.max_ctx - s.prompt_tokens);
       const meter = el("div", "meter"), fill = el("i");
       fill.style.width = Math.min(100, s.generated / Math.max(1, limit) * 100) + "%";
@@ -381,48 +642,174 @@ function render(d) {
     }
     return box;
   }));
+}
 
+// ---------- Requests ----------
+function targetCell(r) {
+  if (r.met_targets == null) return document.createTextNode("–");
+  return statusMark(r.met_targets, r.met_targets ? "Met" : "Missed");
+}
+function renderRequests(d) {
+  const reason = $("reqFilterReason").value, missed = $("reqFilterMissed").checked, q = $("reqSearch").value.trim().toLowerCase();
+  const rows = d.requests.filter(r => (!reason || r.finish_reason === reason) && (!missed || r.met_targets === false) && (!q || r.id.toLowerCase().includes(q)));
+  $("reqCount").textContent = `${num(rows.length)} of the last ${num(d.requests.length)} requests` + (state.source ? `, ${SOURCE_NAMES[state.source].toLowerCase()} only` : "") + ". Select a row for its timeline.";
   const host = $("requests");
-  if (!d.requests.length) { host.replaceChildren(el("div", "empty", "No requests yet. Send one to the API, or run a load test above.")); return; }
-  const table = el("table"), head = el("tr");
-  ["Request", "Finished", "Prompt tokens", "Output tokens", "Queue", "First token", "Total", "Per token", "Ended by"].forEach(h => head.append(el("th", null, h)));
-  table.append(head);
-  const reasons = { stop: "Model stopped", length: "Token limit", cancelled: "Cancelled" };
-  for (const r of d.requests) {
+  if (!d.requests.length) { host.replaceChildren(el("div", "empty", "No requests yet. Send one to the API, try the Playground, or run a load test under Settings.")); renderDetail(null); return; }
+  if (!rows.length) { host.replaceChildren(el("div", "empty", "No requests match these filters.")); renderDetail(null); return; }
+  const table = el("table"), head = el("tr"), thead = el("thead"), tbody = el("tbody");
+  [["Request", 1], ["Source", 1], ["Finished", 0], ["Prompt tokens", 0], ["Output tokens", 0], ["Queue", 0], ["First token", 0], ["Total", 0], ["Tokens/s", 0], ["Ended by", 1], ["Targets", 1]]
+    .forEach(([h, left]) => head.append(el("th", left ? "l" : null, h)));
+  thead.append(head);
+  for (const r of rows) {
     const row = el("tr");
-    [r.id, clock(r.finished_at), num(r.prompt_tokens), num(r.completion_tokens), secs(r.queue_s), secs(r.ttft_s), secs(r.total_s),
-      ms(r.per_token_ms), reasons[r.finish_reason] || r.finish_reason].forEach(v => row.append(el("td", null, v)));
-    table.append(row);
+    row.tabIndex = 0;
+    row.dataset.id = r.id;
+    row.setAttribute("aria-selected", state.selected === r.id ? "true" : "false");
+    const cells = [[r.id, 1], [SOURCE_NAMES[r.source] || r.source, 1], [clock(r.finished_at)], [num(r.prompt_tokens)], [num(r.completion_tokens)], [secs(r.queue_s)], [secs(r.ttft_s)], [secs(r.total_s)], [num(r.tokens_per_s, 1)], [REASONS[r.finish_reason] || r.finish_reason, 1]];
+    cells.forEach(([v, left]) => row.append(el("td", left ? "l" : null, v)));
+    const tc = el("td", "l"); tc.append(targetCell(r)); row.append(tc);
+    const pick = () => { state.selected = r.id; renderRequests(state.last); };
+    row.addEventListener("click", pick);
+    row.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+    tbody.append(row);
   }
+  table.append(thead, tbody);
   const wrap = el("div", "tablewrap"); wrap.append(table);
+  const active = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.id : null;
   host.replaceChildren(wrap);
+  if (active) { const again = [...tbody.children].find(tr => tr.dataset.id === active); if (again) again.focus({ preventScroll: true }); }
+  renderDetail(d.requests.find(r => r.id === state.selected));
+}
+function renderDetail(r) {
+  const box = $("detail");
+  if (!r) { box.hidden = true; return; }
+  box.hidden = false;
+  const parts = [["Waiting for a slot", r.queue_s, "--series-1"], ["Reading the prompt", r.prefill_s, "--series-2"], ["Generating", r.decode_s, "--series-3"]];
+  const total = parts.reduce((a, p) => a + (p[1] || 0), 0);
+  const title = el("h2", null, "Request " + r.id);
+  const bar = el("div", "timeline");
+  bar.setAttribute("role", "img");
+  bar.setAttribute("aria-label", parts.map(p => `${p[0]}: ${secs(p[1])}`).join(". "));
+  for (const [name, value, color] of parts) {
+    if (!value) continue;
+    const b = el("div"); b.style.flex = `${value / total} 1 0`; b.style.background = `var(${color})`; b.title = `${name}: ${secs(value)}`; bar.append(b);
+  }
+  const legend = el("div", "legend"); legend.style.marginLeft = "0";
+  parts.forEach(([name, value, color]) => { const i = el("span"); const k = el("i", "swatch"); k.style.background = `var(${color})`; i.append(k, document.createTextNode(`${name} ${secs(value)}`)); legend.append(i); });
+  const facts = el("dl", "facts");
+  const add = (k, v) => { const pair = el("div"), dd = el("dd"); dd.append(v); pair.append(el("dt", null, k), dd); facts.append(pair); };
+  add("Source", SOURCE_NAMES[r.source] || r.source);
+  add("Finished at", clock(r.finished_at));
+  add("Prompt tokens", num(r.prompt_tokens));
+  add("Output tokens", num(r.completion_tokens));
+  add("Time to first token", secs(r.ttft_s));
+  add("Total time", secs(r.total_s));
+  add("Generation speed", r.tokens_per_s == null ? "–" : num(r.tokens_per_s, 1) + " tokens/s");
+  add("Time per token", ms(r.per_token_ms));
+  add("Ended by", REASONS[r.finish_reason] || r.finish_reason);
+  add("Targets", r.met_targets == null ? "No targets set" : statusMark(r.met_targets, r.met_targets ? "Met" : "Missed"));
+  const close = el("button", "btn quiet", "Close"); close.type = "button"; close.id = "detailClose"; close.style.marginTop = "14px";
+  close.addEventListener("click", () => { state.selected = null; renderRequests(state.last); });
+  box.replaceChildren(title, total ? bar : el("div", "empty", "This request never started, so it has no timeline."), legend, facts, close);
 }
 
-// ---------- data ----------
-let windowS = 300, last = null, busy = false;
-async function refresh() {
-  if (busy) return;
-  busy = true;
+// ---------- Settings ----------
+// What each setting is called, what it trades, and what each end of its slider means.
+const TUNABLES = {
+  max_active: { title: "Requests generated in parallel", unit: v => v === 1 ? "request at a time" : "requests at a time",
+    about: "How many requests share each pass through the model.", low: "Each request gets its tokens faster", high: "More total tokens per second" },
+  max_prefill_tokens: { title: "Prompt tokens admitted per step", unit: () => "tokens per step",
+    about: "How much new prompt text the engine reads in one step before returning to requests that are already streaming.", low: "Smoother streaming for running requests", high: "New requests get their first token sooner" },
+  threads: { title: "Processor threads", unit: v => v === 1 ? "thread" : "threads",
+    about: "How many processor threads the model's maths may use. More is not always faster, especially for a small model.", low: "Leaves the processor free for other work", high: "Uses more of the processor" },
+};
+function tunableInputs() { return [...document.querySelectorAll("#tunables input[type=range]")]; }
+function pendingChanges() {
+  const changes = {};
+  tunableInputs().forEach(r => { if (r.value !== r.dataset.was) changes[r.dataset.name] = +r.value; });
+  return changes;
+}
+function updateDirty() {
+  tunableInputs().forEach(r => {
+    const block = r.closest(".tunable"), changed = r.value !== r.dataset.was, info = TUNABLES[r.dataset.name];
+    block.classList.toggle("changed", changed);
+    block.querySelector(".now b").textContent = num(+r.value);
+    block.querySelector(".now span").textContent = " " + (info ? info.unit(+r.value) : "");
+    block.querySelector(".note").textContent = changed ? `Currently ${num(+r.dataset.was)}. Not applied yet.` : "In effect now.";
+    block.querySelector(".undo").hidden = !changed;
+  });
+  const n = Object.keys(pendingChanges()).length;
+  $("applyConfig").disabled = !n;
+  $("discardConfig").hidden = !n;
+  $("configCount").textContent = n ? `${n} unsaved change${n === 1 ? "" : "s"}` : "No unsaved changes";
+}
+async function loadSettings() {
   try {
-    const res = await fetch("api/stats?window=" + windowS, { cache: "no-store" });
-    if (!res.ok) throw new Error(res.status);
-    last = await res.json();
-    $("root").classList.remove("stale");
-    render(last);
+    const [cfg, targets] = await Promise.all([fetch("api/config").then(r => r.json()), fetch("api/targets").then(r => r.json())]);
+    for (const [id, value] of [["targetTtft", targets.ttft_s], ["targetSpeed", targets.tokens_per_s]]) {
+      const box = $(id), edited = box.dataset.was != null && box.value !== box.dataset.was;
+      if (!edited) box.value = value ?? "";
+      box.dataset.was = String(value ?? "");
+    }
+    if (Object.keys(pendingChanges()).length) return;  // keep unsaved slider changes as they are
+    $("tunables").replaceChildren(...Object.entries(cfg).map(([name, spec]) => {
+      const info = TUNABLES[name] || { title: name, unit: () => "", about: spec.description, low: "Lower", high: "Higher" };
+      const f = el("div", "tunable");
+      const head = el("div", "tunable-head");
+      const label = el("label", null, info.title); label.htmlFor = "tune-" + name;
+      const now = el("div", "now"); now.append(el("b"), el("span"));
+      head.append(label, now);
+
+      const range = el("input"); range.type = "range"; range.id = "tune-" + name; range.dataset.name = name;
+      range.min = spec.min; range.max = spec.max; range.value = spec.value; range.dataset.was = String(spec.value);
+      const box = el("input"); box.type = "number"; box.min = spec.min; box.max = spec.max; box.value = spec.value; box.dataset.for = name;
+      box.setAttribute("aria-label", info.title + ", exact value");
+      const set = v => { v = Math.max(spec.min, Math.min(spec.max, Math.round(v))); range.value = v; box.value = v; updateDirty(); };
+      const stepper = (text, by, say) => { const bt = el("button", "btn quiet step", text); bt.type = "button"; bt.setAttribute("aria-label", `${say} ${info.title.toLowerCase()}`); bt.addEventListener("click", () => set(+range.value + by)); return bt; };
+      range.addEventListener("input", () => { box.value = range.value; updateDirty(); });
+      box.addEventListener("input", () => { if (box.value !== "") { range.value = box.value; updateDirty(); } });
+      box.addEventListener("change", () => set(box.value === "" ? +range.dataset.was : +box.value));
+      const row = el("div", "row"); row.append(stepper("−", -1, "Lower"), range, stepper("+", 1, "Raise"), box);
+
+      const ends = el("div", "ends"); ends.append(el("span", null, `${num(spec.min)} · ${info.low}`), el("span", null, `${info.high} · ${num(spec.max)}`));
+      const foot = el("div", "tunable-foot");
+      const undo = el("button", "link undo", "Undo"); undo.type = "button"; undo.hidden = true; undo.addEventListener("click", () => set(+range.dataset.was));
+      foot.append(el("span", "note"), undo);
+      f.append(head, el("p", "sub", info.about), row, ends, foot);
+      return f;
+    }));
+    updateDirty();
   } catch (err) {
-    // Keep the last frame on screen, dimmed, so the layout does not jump.
-    $("root").classList.add("stale");
-    setStatus(false, "Not responding");
-  } finally { busy = false; }
+    $("configMsg").textContent = "Could not load the settings. Is the server running?";
+  }
 }
-
-$("range").addEventListener("click", e => {
-  const b = e.target.closest("button"); if (!b) return;
-  windowS = +b.dataset.w;
-  for (const x of $("range").children) x.setAttribute("aria-pressed", x === b ? "true" : "false");
-  refresh();
+$("applyConfig").addEventListener("click", async () => {
+  const changes = pendingChanges(), msg = $("configMsg");
+  if (!Object.keys(changes).length) return;
+  try {
+    const res = await fetch("api/config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(changes) });
+    const body = await res.json();
+    if (!res.ok) throw new Error(typeof body.detail === "string" ? body.detail : "The server rejected the change.");
+    await loadSettings();
+    msg.textContent = "Applied: " + Object.entries(changes).map(([k, v]) => `${((TUNABLES[k] || {}).title || k).toLowerCase()} set to ${num(v)}`).join("; ") + ". Run a load test below to measure the effect.";
+  } catch (err) { msg.textContent = "Not applied. " + err.message; }
 });
-
+$("discardConfig").addEventListener("click", () => {
+  tunableInputs().forEach(r => { r.value = r.dataset.was; r.closest(".tunable").querySelector("input[type=number]").value = r.dataset.was; });
+  updateDirty(); $("configMsg").textContent = "Changes discarded.";
+});
+$("saveTargets").addEventListener("click", async () => {
+  const read = id => $(id).value === "" ? null : +$(id).value;
+  const msg = $("targetsMsg");
+  try {
+    const res = await fetch("api/targets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ttft_s: read("targetTtft"), tokens_per_s: read("targetSpeed") }) });
+    const body = await res.json();
+    if (!res.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Enter numbers greater than zero, or leave a box empty.");
+    $("targetTtft").dataset.was = $("targetTtft").value; $("targetSpeed").dataset.was = $("targetSpeed").value;
+    msg.textContent = body.ttft_s == null && body.tokens_per_s == null ? "Targets cleared." : "Targets saved.";
+    refresh();
+  } catch (err) { msg.textContent = "Not saved. " + err.message; }
+});
 $("loadForm").addEventListener("submit", async e => {
   e.preventDefault();
   const btn = $("loadBtn"), out = $("loadResult");
@@ -437,10 +824,118 @@ $("loadForm").addEventListener("submit", async e => {
     out.textContent = "Load test did not run. " + err.message;
   } finally { btn.disabled = false; btn.textContent = "Run load test"; }
 });
+function renderFacts(d) {
+  const s = d.server;
+  const rows = [["Model", s.model], ["Parameters", compact(s.parameters)], ["Device", s.device], ["Precision", s.dtype], ["Slots", num(s.max_slots)],
+    ["Context per request", num(s.max_ctx) + " tokens"], ["Cache reserved", num(s.kv_cache_bytes / 1048576) + " MB"], ["Version", s.version], ["Running for", duration(d.uptime_s)]];
+  $("facts").replaceChildren(...rows.map(([k, v]) => { const pair = el("div"); pair.append(el("dt", null, k), el("dd", null, String(v))); return pair; }));
+}
+
+// ---------- Playground ----------
+let pgAbort = null;
+$("pgSend").addEventListener("click", async () => {
+  const out = $("pgOut"), stats = $("pgStats"), send = $("pgSend"), stop = $("pgStop");
+  const prompt = $("pgPrompt").value.trim();
+  if (!prompt) { stats.textContent = "Type a prompt first."; return; }
+  out.textContent = ""; stats.textContent = "Waiting for the first token…";
+  send.disabled = true; stop.hidden = false;
+  pgAbort = new AbortController();
+  const started = performance.now();
+  let first = null, pieces = 0, reason = null, usage = null;
+  try {
+    const res = await fetch("v1/chat/completions", { method: "POST", signal: pgAbort.signal,
+      headers: { "Content-Type": "application/json", "X-Llmcarpool-Source": "dashboard" },
+      body: JSON.stringify({ messages: [{ role: "user", content: prompt }], max_tokens: +$("pgMax").value, temperature: +$("pgTemp").value, stream: true }) });
+    if (!res.ok) { const body = await res.json().catch(() => ({})); throw new Error(typeof body.detail === "string" ? body.detail : "The server rejected the request. Check max tokens and temperature."); }
+    const reader = res.body.getReader(), decoder = new TextDecoder();
+    let buffer = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n"); buffer = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith("data: ") || line === "data: [DONE]") continue;
+        const chunk = JSON.parse(line.slice(6)), choice = chunk.choices[0];
+        const text = choice.delta && choice.delta.content;
+        if (text) { if (first == null) first = performance.now(); pieces++; out.textContent += text; }
+        if (choice.finish_reason) reason = choice.finish_reason;
+        if (chunk.usage) usage = chunk.usage;
+      }
+    }
+    const total = (performance.now() - started) / 1000, ttft = first == null ? null : (first - started) / 1000;
+    const made = usage ? usage.completion_tokens : pieces;
+    const speed = ttft != null && made > 1 && total > ttft ? (made - 1) / (total - ttft) : null;
+    stats.textContent = `First token after ${secs(ttft)}. ${num(made)} tokens in ${secs(total)}` + (speed ? `, ${num(speed, 1)} tokens/s` : "") + `. Ended by: ${(REASONS[reason] || reason || "unknown").toLowerCase()}.`;
+  } catch (err) {
+    stats.textContent = err.name === "AbortError" ? "Stopped." : "Could not get an answer. " + err.message;
+  } finally { send.disabled = false; stop.hidden = true; pgAbort = null; }
+});
+$("pgStop").addEventListener("click", () => pgAbort && pgAbort.abort());
+
+// ---------- shell ----------
+const state = { tab: "overview", window: 300, source: "", last: null, selected: null, busy: false };
+
+function setStatus(ok, text) { $("status").replaceChildren(statusMark(ok, text)); }
+function render() {
+  const d = state.last; if (!d) return;
+  $("model").textContent = d.server.model;
+  setStatus(true, "Running for " + duration(d.uptime_s));
+  if (state.tab === "overview") renderOverview(d);
+  if (state.tab === "requests") renderRequests(d);
+  if (state.tab === "settings") renderFacts(d);
+}
+async function refresh() {
+  if (state.busy) return;
+  state.busy = true;
+  try {
+    const res = await fetch(`api/stats?window=${state.window}` + (state.source ? `&source=${state.source}` : ""), { cache: "no-store" });
+    if (!res.ok) throw new Error(res.status);
+    state.last = await res.json();
+    $("root").classList.remove("stale");
+    render();
+  } catch (err) {
+    // Keep the last frame on screen, dimmed, so the layout does not jump.
+    $("root").classList.add("stale");
+    setStatus(false, "Not responding");
+  } finally { state.busy = false; }
+}
+function pressOnly(group, button) { for (const b of group.children) b.setAttribute("aria-pressed", b === button ? "true" : "false"); }
+$("range").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; state.window = +b.dataset.w; pressOnly($("range"), b); refresh(); });
+$("source").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; state.source = b.dataset.s; pressOnly($("source"), b); refresh(); });
+const TABS = ["overview", "requests", "playground", "settings"];
+function showTab(name) {
+  if (!TABS.includes(name)) name = "overview";
+  state.tab = name;
+  for (const b of $("tabs").children) b.setAttribute("aria-selected", b.dataset.tab === name ? "true" : "false");
+  for (const t of TABS) $("tab-" + t).hidden = t !== name;
+  $("filters").hidden = name === "playground" || name === "settings";
+  if (name === "settings") loadSettings();
+  if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
+  render();
+}
+$("tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (b) showTab(b.dataset.tab); });
+$("tabs").addEventListener("keydown", e => {
+  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+  const tabs = [...$("tabs").children], i = tabs.indexOf(document.activeElement);
+  if (i < 0) return;
+  const next = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+  next.focus(); showTab(next.dataset.tab);
+});
+for (const id of ["reqFilterReason", "reqFilterMissed", "reqSearch"]) $(id).addEventListener("input", () => state.last && renderRequests(state.last));
+$("export").addEventListener("click", () => {
+  if (!state.last) return;
+  const blob = new Blob([JSON.stringify(state.last, null, 2)], { type: "application/json" });
+  const a = el("a"); a.href = URL.createObjectURL(blob);
+  a.download = "llmcarpool-" + new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-") + ".json";
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
 
 let resizeTimer;
-addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => last && render(last), 150); });
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => last && render(last));
+addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(render, 150); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+addEventListener("hashchange", () => showTab(location.hash.slice(1)));
+showTab(location.hash.slice(1) || "overview");
 refresh();
 setInterval(refresh, 1000);
 </script>

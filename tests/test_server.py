@@ -1,11 +1,10 @@
 import json
 
+from conftest import MODEL_ID
 from fastapi.testclient import TestClient
 
 from llmcarpool.engine import Engine
 from llmcarpool.server import create_app
-
-from conftest import MODEL_ID
 
 
 def client_for(loaded, **engine_kwargs):
@@ -17,10 +16,14 @@ def client_for(loaded, **engine_kwargs):
 def test_chat_completion(loaded):
     client, _ = client_for(loaded)
     with client:
-        r = client.post("/v1/chat/completions", json={
-            "messages": [{"role": "user", "content": "Name a colour."}],
-            "max_tokens": 8, "temperature": 0,
-        })
+        r = client.post(
+            "/v1/chat/completions",
+            json={
+                "messages": [{"role": "user", "content": "Name a colour."}],
+                "max_tokens": 8,
+                "temperature": 0,
+            },
+        )
     assert r.status_code == 200
     body = r.json()
     assert body["object"] == "chat.completion"

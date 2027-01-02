@@ -36,8 +36,7 @@ def run(engine, tokenizer, prompts, params):
         return emit
 
     for i, p in enumerate(prompts):
-        engine.submit(chat_ids(tokenizer, p), params[i] if isinstance(params, list) else params,
-                      collector(i))
+        engine.submit(chat_ids(tokenizer, p), params[i] if isinstance(params, list) else params, collector(i))
     while engine.has_work():
         engine.step()
     return [results[i] for i in range(len(prompts))]
@@ -49,7 +48,7 @@ def test_batched_matches_sequential(loaded):
     one_by_one = run(Engine(model, tokenizer, max_slots=1, max_ctx=256), tokenizer, PROMPTS, params)
     # Fewer slots than requests, so requests join while others are mid-answer.
     batched = run(Engine(model, tokenizer, max_slots=3, max_ctx=256), tokenizer, PROMPTS, params)
-    for a, b in zip(one_by_one, batched):
+    for a, b in zip(one_by_one, batched, strict=True):
         assert a["ids"] == b["ids"]
         assert a["text"] == b["text"]
         assert a["reason"] == b["reason"]
