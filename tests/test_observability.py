@@ -210,15 +210,48 @@ def test_cpu_meter_reports_a_share_of_the_machine():
     assert value is not None and 0 <= value <= 100
 
 
+def test_memory_and_cpu_history_holds_each_reading(monkeypatch):
+    """A reading taken in one second shows in the history once that second has closed."""
+    now = SimpleNamespace(value=3_000_000.0)
+    monkeypatch.setattr(metrics_module.time, "time", lambda: now.value)
+    monkeypatch.setattr(metrics_module, "rss_bytes", lambda: 300 * 2**20)
+    m = Metrics()
+    monkeypatch.setattr(m._cpu, "read", lambda: 37.5)
+
+    m.sample_system()
+    m.sample_system()  # a second reading in the same second is ignored
+    now.value += 2
+    snap = m.snapshot(window=10)
+    at = snap["series"]["t"].index(3_000_000)
+    assert snap["series"]["memory_mb"][at] == 300 and snap["series"]["cpu_percent"][at] == 37.5
+    assert sum(v is not None for v in snap["series"]["memory_mb"]) == 1
+    assert snap["system"] == {"memory_mb": 300, "cpu_percent": 37.5}
+
+
+def test_no_reading_is_recorded_when_the_cpu_meter_has_none(monkeypatch):
+    """The meter gives nothing when asked again too soon; that must not store an empty reading."""
+    now = SimpleNamespace(value=3_100_000.0)
+    monkeypatch.setattr(metrics_module.time, "time", lambda: now.value)
+    m = Metrics()
+    monkeypatch.setattr(m._cpu, "read", lambda: None)
+    m.sample_system()
+    now.value += 2
+    snap = m.snapshot(window=10)
+    assert set(snap["series"]["memory_mb"]) == {None}
+    assert snap["system"] == {"memory_mb": None, "cpu_percent": None}
+
+
 def test_stats_include_memory_and_cpu(loaded):
+    """The live server reports its own memory and processor use."""
     import time
 
     client, _ = make(loaded)
     with client:
         client.post("/api/loadtest", json={"requests": 2, "max_tokens": 4})
-        time.sleep(1.3)
+        # The processor meter needs a fifth of a second between readings. Wait longer
+        # than that, so this request is guaranteed to take one.
+        time.sleep(0.3)
         stats = client.get("/api/stats", params={"window": 30}).json()
     assert stats["system"]["memory_mb"] > 50
     assert 0 <= stats["system"]["cpu_percent"] <= 100
-    assert any(v is not None for v in stats["series"]["memory_mb"])
-    assert len(stats["series"]["cpu_percent"]) == 30
+    assert len(stats["series"]["memory_mb"]) == 30 and len(stats["series"]["cpu_percent"]) == 30
