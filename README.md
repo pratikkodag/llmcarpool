@@ -10,6 +10,12 @@ Early. One model family is supported: Llama-architecture checkpoints in Hugging 
 
 ## Install
 
+```bash
+pip install llmcarpool
+```
+
+If the `llmcarpool` command is not found afterwards, Python's scripts folder is not on your `PATH`. Run it as `python -m llmcarpool.server <model>`, or install with `pipx install llmcarpool`.
+
 From source:
 
 ```bash
