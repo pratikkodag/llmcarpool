@@ -99,6 +99,7 @@ def test_request_record_and_summary(clock):
         "prompt_tokens": 20,
         "completion_tokens": 14,
         "by_finish_reason": {"stop": 1, "length": 1},
+        "by_source": {"api": 2},
     }
     assert snap["summary"]["ttft_p50_s"] in (1.0, 2.0)
     assert snap["summary"]["ttft_p95_s"] == 2.0

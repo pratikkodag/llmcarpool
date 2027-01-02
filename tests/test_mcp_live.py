@@ -25,7 +25,7 @@ def call(coro):
 
 def test_status_on_a_fresh_server(server):
     status = call(mcp_server.get_status())
-    assert set(status) == {"server", "now", "slots", "summary", "totals", "uptime_s"}
+    assert set(status) == {"server", "now", "system", "slots", "summary", "targets", "totals", "uptime_s"}
     assert status["server"]["model"] == MODEL_ID and status["server"]["max_slots"] == 3
     assert status["now"]["running"] == 0 and status["totals"]["requests"] == 0
 
@@ -41,7 +41,17 @@ def test_load_test_then_history_and_requests(server):
 
     history = call(mcp_server.get_metrics_history(window_seconds=30))
     assert len(history["t"]) == 30
-    assert set(history) == {"t", "tokens", "prompt_tokens", "step_ms", "running", "waiting"}
+    assert set(history) == {
+        "t",
+        "tokens",
+        "prompt_tokens",
+        "step_ms",
+        "running",
+        "waiting",
+        "gflops",
+        "memory_mb",
+        "cpu_percent",
+    }
     assert call(mcp_server.get_status())["totals"]["requests"] == 4
 
 
